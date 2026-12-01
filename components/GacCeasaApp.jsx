@@ -4637,7 +4637,29 @@ function gerarPDFVales(compras, dataSelecionada, cadastros) {
 
 // Relatório do que está em aberto (pendente) de um cliente ou produtor.
 // "debitos" já vem com status/saldoAberto (calcularStatusPagamentos).
-function gerarPDFPendencias(titulo, debitos, nomeEmpresa) {
+function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = []) {
+  const pagosValidos = pagos
+    .filter((p) => !p.estornado)
+    .sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
+  const totalPago = pagosValidos.reduce((s, p) => s + (Number(p.valor) || 0), 0);
+  const linhasPagos = pagosValidos
+    .map(
+      (p) => `<tr>
+        <td style="padding:6px;border-bottom:1px solid #D8CBA0;">${fmtDate(p.data)}</td>
+        <td style="padding:6px;border-bottom:1px solid #D8CBA0;text-align:right;font-weight:bold;">${fmtMoney(p.valor)}</td>
+      </tr>`
+    )
+    .join("");
+  const secaoPagos = `<div style="margin-top:24px;font-size:15px;font-weight:bold;color:#1F4A30;border-bottom:2px solid #1F4A30;padding-bottom:4px;">Pago no período</div>
+    ${
+      pagosValidos.length === 0
+        ? `<p style="font-size:13px;">Nenhum pagamento no período.</p>`
+        : `<table style="margin-top:8px;">
+            <thead><tr><th>Data</th><th style="text-align:right;">Valor pago</th></tr></thead>
+            <tbody>${linhasPagos}</tbody>
+            <tfoot><tr><td style="padding:10px 6px;font-weight:bold;">Total pago no período</td><td style="padding:10px 6px;text-align:right;font-weight:bold;color:#1F4A30;font-size:15px;">${fmtMoney(totalPago)}</td></tr></tfoot>
+          </table>`
+    }`;
   const abertos = debitos
     .filter((d) => !d.pago && d.saldoAberto > 0.009)
     .sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
@@ -4677,6 +4699,7 @@ function gerarPDFPendencias(titulo, debitos, nomeEmpresa) {
             <tfoot><tr><td colspan="4" style="padding:10px 6px;font-weight:bold;">Total em aberto</td><td style="padding:10px 6px;text-align:right;font-weight:bold;color:#1F4A30;font-size:15px;">${fmtMoney(total)}</td><td></td></tr></tfoot>
           </table>`
     }
+    ${secaoPagos}
     </body></html>`;
   abrirImpressao(html, `Pendencias-${slugify(titulo)}-${todayISO()}.html`);
 }
@@ -10455,7 +10478,7 @@ function ExtratoCliente({ clienteId, nome, transacoes, setRecibo, persistTabelaT
       <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
       <button
         onClick={() =>
-          gerarPDFPendencias(`Cliente ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes)
+          gerarPDFPendencias(`Cliente ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo)
         }
         className="w-full rounded-lg py-2 text-xs font-bold mb-2"
         style={{ background: C.cardAlt, color: C.ink }}
@@ -10530,7 +10553,7 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
       <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
       <button
         onClick={() =>
-          gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes)
+          gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo)
         }
         className="w-full rounded-lg py-2 text-xs font-bold mb-2"
         style={{ background: C.cardAlt, color: C.ink }}
