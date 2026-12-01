@@ -4805,19 +4805,25 @@ function montarDocumentoValesPorEmpresa(gruposPorEmpresa, dataSelecionada, cadas
       const atual = itens[i];
       const proximo = itens[i + 1];
       if (proximo && atual.alturaMm <= ALTURA_MAX_MM && proximo.alturaMm <= ALTURA_MAX_MM) {
-        folhas.push([atual.corpoVale, proximo.corpoVale]);
+        folhas.push({ corpos: [atual.corpoVale, proximo.corpoVale], alturaMm: Math.max(atual.alturaMm, proximo.alturaMm) });
         i += 2;
       } else {
-        folhas.push([atual.corpoVale]);
+        folhas.push({ corpos: [atual.corpoVale], alturaMm: atual.alturaMm });
         i += 1;
       }
     }
   });
 
+  // Altura útil da folha A4 paisagem (210mm menos as margens). Folha com vale
+  // mais alto que isso é reduzida na escala certa, pra não sobrar uma segunda
+  // página quase em branco com a parte de baixo do vale.
+  const ALTURA_UTIL_FOLHA_MM = 196;
   let corpoFolhas = "";
   folhas.forEach((folha, idx) => {
     const quebra = idx < folhas.length - 1 ? "page-break-after:always;" : "";
-    corpoFolhas += `<div class="folha-vales" style="${quebra}">${folha.join("")}</div>`;
+    const escala = folha.alturaMm > ALTURA_UTIL_FOLHA_MM ? Math.max(0.6, ALTURA_UTIL_FOLHA_MM / folha.alturaMm) : 1;
+    const zoom = escala < 1 ? `zoom:${escala.toFixed(3)};` : "";
+    corpoFolhas += `<div class="folha-vales" style="${zoom}${quebra}">${folha.corpos.join("")}</div>`;
   });
 
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${titulo}</title>
