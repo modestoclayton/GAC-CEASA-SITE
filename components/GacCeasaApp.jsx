@@ -876,6 +876,25 @@ function agruparEntregasPapel(vendas) {
 // Recibo de entrega — só pra levar junto com a carga. Não mostra valor,
 // preço unitário nem total nenhum: só o essencial pra quem entrega e pra
 // quem recebe conferirem que chegou o produto certo, na quantidade certa.
+// Imprime o recibo no tamanho escolhido (A4, 80mm ou 58mm). O tamanho vai numa
+// regra @page temporária, que é removida depois que a tela de impressão abre.
+function imprimirReciboComPapel(tamanho) {
+  const pagina =
+    tamanho === "80"
+      ? "@page { size: 80mm auto; margin: 3mm 2mm; }"
+      : tamanho === "58"
+      ? "@page { size: 58mm auto; margin: 2mm 1mm; }"
+      : "@page { size: A4; margin: 15mm; }";
+  const estilo = document.createElement("style");
+  estilo.id = "impressao-papel-recibo";
+  estilo.textContent =
+    pagina +
+    " @media print { .recibo-imprimir { background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } }";
+  document.head.appendChild(estilo);
+  window.print();
+  setTimeout(() => estilo.remove(), 60000);
+}
+
 function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
   const cliente = cadastros.clientes.find((c) => c.id === item.clienteId);
   const grupoPapel = agruparEntregasPapel(transacoes?.vendas || []).find((g) => g.some((v) => v.id === item.id)) || [item];
@@ -889,13 +908,29 @@ function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
           <button onClick={onFechar} className="flex items-center gap-1 font-bold" style={{ color: "#1F4A30" }}>
             <X size={20} /> Fechar
           </button>
-          <button
-            onClick={() => window.print()}
-            className="px-4 py-2 rounded-lg font-bold text-sm"
-            style={{ background: "#1F4A30", color: "#fff" }}
-          >
-            Imprimir / Salvar PDF
-          </button>
+          <div className="flex gap-2 flex-wrap justify-end">
+            <button
+              onClick={() => imprimirReciboComPapel("A4")}
+              className="px-3 py-2 rounded-lg font-bold text-sm"
+              style={{ background: "#1F4A30", color: "#fff" }}
+            >
+              Imprimir / Salvar PDF
+            </button>
+            <button
+              onClick={() => imprimirReciboComPapel("80")}
+              className="px-3 py-2 rounded-lg font-bold text-sm"
+              style={{ background: "#6E6650", color: "#fff" }}
+            >
+              Térmica 80mm
+            </button>
+            <button
+              onClick={() => imprimirReciboComPapel("58")}
+              className="px-3 py-2 rounded-lg font-bold text-sm"
+              style={{ background: "#6E6650", color: "#fff" }}
+            >
+              Térmica 58mm
+            </button>
+          </div>
         </div>
 
         <div className="border-b-2 pb-4 mb-4" style={{ borderColor: "#1F4A30" }}>
