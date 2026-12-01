@@ -1107,13 +1107,29 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
           >
             <X size={16} /> Fechar
           </button>
-          <button
-            onClick={() => window.print()}
-            className="px-4 py-2 rounded-xl font-bold text-sm text-white"
-            style={{ background: "#1F4A30" }}
-          >
-            Imprimir / Salvar PDF
-          </button>
+          <div className="flex gap-2 flex-wrap justify-end">
+            <button
+              onClick={() => imprimirReciboComPapel("A4")}
+              className="px-4 py-2 rounded-xl font-bold text-sm text-white"
+              style={{ background: "#1F4A30" }}
+            >
+              Imprimir / Salvar PDF
+            </button>
+            <button
+              onClick={() => imprimirReciboComPapel("80")}
+              className="px-3 py-2 rounded-xl font-bold text-sm text-white"
+              style={{ background: "#6E6650" }}
+            >
+              Térmica 80mm
+            </button>
+            <button
+              onClick={() => imprimirReciboComPapel("58")}
+              className="px-3 py-2 rounded-xl font-bold text-sm text-white"
+              style={{ background: "#6E6650" }}
+            >
+              Térmica 58mm
+            </button>
+          </div>
         </div>
 
         <div className="border-b-2 pb-4 mb-4" style={{ borderColor: "#1F4A30" }}>
@@ -4793,10 +4809,15 @@ function montarDocumentoValesPorEmpresa(gruposPorEmpresa, dataSelecionada, cadas
 
   const corposPorEmpresa = gruposPorEmpresa.map(({ grupos }) => ({
     itens: grupos.map((itensGrupo) => {
-      const corpoVale = montarCorpoVale(itensGrupo, dataSelecionada, cadastros, false).corpoVale;
-      return { corpoVale, alturaMm: medirAlturaValeMm(corpoVale) };
+      const { corpoVale, corpoValeTermico } = montarCorpoVale(itensGrupo, dataSelecionada, cadastros, false);
+      return { corpoVale, corpoValeTermico, alturaMm: medirAlturaValeMm(corpoVale) };
     }),
   }));
+
+  // Versão térmica de cada vale, na mesma ordem do documento (cada uma sai
+  // numa página de bobina, usada só quando o usuário escolhe 80mm ou 58mm).
+  const termicos = [];
+  corposPorEmpresa.forEach(({ itens }) => itens.forEach((it) => termicos.push(it.corpoValeTermico)));
 
   const folhas = [];
   corposPorEmpresa.forEach(({ itens }) => {
@@ -4826,19 +4847,66 @@ function montarDocumentoValesPorEmpresa(gruposPorEmpresa, dataSelecionada, cadas
     corpoFolhas += `<div class="folha-vales" style="${zoom}${quebra}">${folha.corpos.join("")}</div>`;
   });
 
+  const itensTermicos = termicos
+    .map(
+      (corpo, idx) =>
+        `<div class="termico-item"${idx < termicos.length - 1 ? ' style="page-break-after:always;"' : ""}>${corpo}</div>`
+    )
+    .join("");
+
+  // Mesmo mecanismo de "Folha A4" x "Térmica" usado em montarDocumentoVales:
+  // os dois layouts ficam no HTML e só um fica habilitado por vez, conforme o
+  // botão clicado. Por padrão (sem clicar) sai a folha A4, como antes.
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${titulo}</title>
-    <style>
+    <style id="estilo-base">
       body { font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; margin: 0; background: #F4F2EA; }
+      .vale-termica { display: none; }
+      .termico-item { display: none; }
+      ${BARRA_IMPRESSAO_CSS}
+    </style>
+    <style id="estilo-grande">
       @page { size: A4 landscape; margin: 6mm; }
       .folha-vales { display: flex; gap: 6mm; align-items: flex-start; }
       .vale-conteudo { width: 136mm; flex: 0 0 136mm; box-sizing: border-box; margin: 0; padding: 8mm 8mm 10mm; }
       .folha-vales .vale-conteudo:first-child:not(:last-child) { border-right: 1px dashed #B9AF8C; }
-      @media print { body { background: #fff; } }
-      ${BARRA_IMPRESSAO_CSS}
+      @media print { body { background: #fff; } .barra-imp { display: none !important; } }
     </style>
+    <style id="estilo-termica80" disabled>
+      @page { size: 80mm auto; margin: 3mm 2mm; }
+      .folha-vales { display: none !important; }
+      .termico-item { display: block !important; }
+      .vale-termica { display: block !important; width: 100%; font-family: Arial, sans-serif; }
+      @media print { body { background: #fff; } .barra-imp { display: none !important; } }
+    </style>
+    <style id="estilo-termica58" disabled>
+      @page { size: 58mm auto; margin: 2mm 1mm; }
+      .folha-vales { display: none !important; }
+      .termico-item { display: block !important; }
+      .vale-termica { display: block !important; width: 100%; font-family: Arial, sans-serif; font-size: 11px; }
+      @media print { body { background: #fff; } .barra-imp { display: none !important; } }
+    </style>
+    <script>
+      // Alguns navegadores ignoram o atributo "disabled" no carregamento —
+      // desabilita de novo aqui pra que a Folha A4 seja o modo padrão.
+      document.getElementById('estilo-termica80').disabled = true;
+      document.getElementById('estilo-termica58').disabled = true;
+    </script>
     </head><body>
-    ${BARRA_IMPRESSAO_HTML}
+    <div class="barra-imp">
+      <button onclick="imprimirModo('grande')" style="background:#1F4A30;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;font-size:14px;cursor:pointer;">🖨️ Imprimir / Salvar PDF</button>
+      <button onclick="imprimirModo('termica80')" style="background:#6E6650;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;font-size:14px;cursor:pointer;margin-left:8px;">🖨️ Térmica 80mm</button>
+      <button onclick="imprimirModo('termica58')" style="background:#6E6650;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;font-size:14px;cursor:pointer;margin-left:8px;">🖨️ Térmica 58mm</button>
+    </div>
     ${corpoFolhas}
+    ${itensTermicos}
+    <script>
+      function imprimirModo(modo) {
+        document.getElementById('estilo-grande').disabled = (modo !== 'grande');
+        document.getElementById('estilo-termica80').disabled = (modo !== 'termica80');
+        document.getElementById('estilo-termica58').disabled = (modo !== 'termica58');
+        window.print();
+      }
+    </script>
     </body></html>`;
 }
 
