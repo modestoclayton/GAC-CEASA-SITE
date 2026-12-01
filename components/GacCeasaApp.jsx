@@ -2190,6 +2190,9 @@ export default function GacCeasaApp() {
     let emAndamento = false;
     const atualizar = () => {
       if (emAndamento) return;
+      // Enquanto a pessoa está escolhendo uma data (seletor de data aberto),
+      // não recarrega a tela: a re-renderização fecha o seletor sozinho.
+      if (document.activeElement?.type === "date") return;
       emAndamento = true;
       carregarDados(true).finally(() => {
         emAndamento = false;
@@ -2368,7 +2371,11 @@ export default function GacCeasaApp() {
   // Reavalia o aviso de cobrança a cada minuto e ao voltar pro app, pra aparecer no dia 30 mesmo com o app aberto.
   const [agoraAviso, setAgoraAviso] = useState(() => Date.now());
   useEffect(() => {
-    const atualizar = () => setAgoraAviso(Date.now());
+    const atualizar = () => {
+      // Mesmo motivo do polling acima: não re-renderiza enquanto um seletor de data está aberto.
+      if (document.activeElement?.type === "date") return;
+      setAgoraAviso(Date.now());
+    };
     const timer = setInterval(atualizar, 60000);
     document.addEventListener("visibilitychange", atualizar);
     window.addEventListener("focus", atualizar);
