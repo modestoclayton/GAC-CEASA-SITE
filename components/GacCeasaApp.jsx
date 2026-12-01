@@ -10381,7 +10381,39 @@ function ListaPagamentos({ pagamentos, rotuloPagamento, onEstornar, linkadosComi
   );
 }
 
+// Período do extrato (contas a pagar): por padrão o mês atual, com "De" e "até" editáveis.
+function periodoMesAtual() {
+  const [ano, mes] = todayISO().split("-").map(Number);
+  const ultimoDia = new Date(ano, mes, 0).getDate();
+  const m = String(mes).padStart(2, "0");
+  return { de: `${ano}-${m}-01`, ate: `${ano}-${m}-${String(ultimoDia).padStart(2, "0")}` };
+}
+const dentroDoPeriodo = (data, p) => Boolean(data) && data >= p.de && data <= p.ate;
+// Dívidas de antes do período (ainda em aberto) + as lançadas dentro do período.
+function dividirDebitosPorPeriodo(debitos, p) {
+  return {
+    anteriores: debitos.filter((d) => d.data < p.de),
+    doPeriodo: debitos.filter((d) => dentroDoPeriodo(d.data, p)),
+  };
+}
+
+function FiltroPeriodoContas({ periodo, onMudar }) {
+  const estiloCampo = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${C.line}`, background: C.cardAlt, color: C.ink, fontSize: 12 };
+  return (
+    <div className="flex items-center gap-2 flex-wrap mb-2">
+      <span className="text-xs" style={{ color: C.inkSoft }}>De</span>
+      <input type="date" value={periodo.de} style={estiloCampo} onChange={(e) => onMudar({ ...periodo, de: e.target.value })} />
+      <span className="text-xs" style={{ color: C.inkSoft }}>até</span>
+      <input type="date" value={periodo.ate} style={estiloCampo} onChange={(e) => onMudar({ ...periodo, ate: e.target.value })} />
+      <button type="button" className="text-xs font-bold underline" style={{ color: C.amber500 }} onClick={() => onMudar(periodoMesAtual())}>
+        Mês atual
+      </button>
+    </div>
+  );
+}
+
 function ExtratoCliente({ clienteId, nome, transacoes, setRecibo, persistTabelaTransacao, showToast }) {
+  const [periodo, setPeriodo] = useState(periodoMesAtual);
   const vendasCliente = transacoes.vendas
     .filter((v) => v.clienteId === clienteId)
     .map((v) => ({ ...v, valor: v.valorFinal ?? v.valorTotal }));
@@ -10412,20 +10444,38 @@ function ExtratoCliente({ clienteId, nome, transacoes, setRecibo, persistTabelaT
     if (showToast) showToast("Recebimento estornado");
   };
 
+  const { anteriores, doPeriodo } = dividirDebitosPorPeriodo(debitosComStatus, periodo);
+  const pendentes = [...anteriores, ...doPeriodo].filter((d) => !d.pago && d.saldoAberto > 0.009);
+  const totalPendente = pendentes.reduce((s, d) => s + d.saldoAberto, 0);
+  const pagosPeriodo = recebimentosCliente.filter((r) => dentroDoPeriodo(r.data, periodo));
+  const totalPago = pagosPeriodo.filter((r) => !r.estornado).reduce((s, r) => s + (Number(r.valor) || 0), 0);
+
   return (
     <div className="mt-2 pt-2 border-t" style={{ borderColor: C.line }}>
+      <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
       <button
-        onClick={() => gerarPDFPendencias(`Cliente ${nome || ""}`.trim(), debitosComStatus)}
+        onClick={() =>
+          gerarPDFPendencias(`Cliente ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes)
+        }
         className="w-full rounded-lg py-2 text-xs font-bold mb-2"
         style={{ background: C.cardAlt, color: C.ink }}
       >
         📄 Relatório de pendências do cliente
       </button>
-      {debitosComStatus.map((d) => (
+      <div className="text-xs font-bold mb-1" style={{ color: C.amber500 }}>
+        Pendente: {fmtMoney(totalPendente)}
+      </div>
+      {pendentes.length === 0 && (
+        <p className="text-xs mb-2" style={{ color: C.inkSoft }}>Nada pendente neste período.</p>
+      )}
+      {pendentes.map((d) => (
         <LinhaDebito key={d.id} d={d} rotuloTipo="Venda" tipoRecibo="venda" setRecibo={setRecibo} />
       ))}
+      <div className="text-xs font-bold mt-3 mb-1" style={{ color: C.green700 }}>
+        Pago no período: {fmtMoney(totalPago)}
+      </div>
       <ListaPagamentos
-        pagamentos={recebimentosCliente}
+        pagamentos={pagosPeriodo}
         rotuloPagamento="Recebimentos"
         onEstornar={persistTabelaTransacao ? estornarRecebimento : null}
       />
@@ -10434,6 +10484,7 @@ function ExtratoCliente({ clienteId, nome, transacoes, setRecibo, persistTabelaT
 }
 
 function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabelaTransacao, showToast }) {
+  const [periodo, setPeriodo] = useState(periodoMesAtual);
   const comprasProdutor = transacoes.compras
     .filter((c) => c.produtorId === produtorId)
     .map((c) => ({ ...c, valor: c.valorFinal ?? c.valorTotal }));
@@ -10468,20 +10519,38 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
     if (showToast) showToast("Pagamento estornado");
   };
 
+  const { anteriores, doPeriodo } = dividirDebitosPorPeriodo(debitosComStatus, periodo);
+  const pendentes = [...anteriores, ...doPeriodo].filter((d) => !d.pago && d.saldoAberto > 0.009);
+  const totalPendente = pendentes.reduce((s, d) => s + d.saldoAberto, 0);
+  const pagosPeriodo = pagamentosProdutor.filter((p) => dentroDoPeriodo(p.data, periodo));
+  const totalPago = pagosPeriodo.filter((p) => !p.estornado).reduce((s, p) => s + (Number(p.valor) || 0), 0);
+
   return (
     <div className="mt-2 pt-2 border-t" style={{ borderColor: C.line }}>
+      <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
       <button
-        onClick={() => gerarPDFPendencias(`Produtor ${nome || ""}`.trim(), debitosComStatus)}
+        onClick={() =>
+          gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes)
+        }
         className="w-full rounded-lg py-2 text-xs font-bold mb-2"
         style={{ background: C.cardAlt, color: C.ink }}
       >
         📄 Relatório de pendências do produtor
       </button>
-      {debitosComStatus.map((d) => (
+      <div className="text-xs font-bold mb-1" style={{ color: C.amber500 }}>
+        Pendente: {fmtMoney(totalPendente)}
+      </div>
+      {pendentes.length === 0 && (
+        <p className="text-xs mb-2" style={{ color: C.inkSoft }}>Nada pendente neste período.</p>
+      )}
+      {pendentes.map((d) => (
         <LinhaDebito key={d.id} d={d} rotuloTipo="Compra" tipoRecibo="compra" setRecibo={setRecibo} />
       ))}
+      <div className="text-xs font-bold mt-3 mb-1" style={{ color: C.green700 }}>
+        Pago no período: {fmtMoney(totalPago)}
+      </div>
       <ListaPagamentos
-        pagamentos={pagamentosProdutor}
+        pagamentos={pagosPeriodo}
         rotuloPagamento="Pagamentos"
         onEstornar={persistTabelaTransacao ? estornarPagamento : null}
         linkadosComissao={linkadosComissao}
