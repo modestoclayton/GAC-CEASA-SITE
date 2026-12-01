@@ -10583,7 +10583,9 @@ function ExtratoCliente({ clienteId, nome, transacoes, setRecibo, persistTabelaT
   const totalPago = pagosPeriodo.filter((r) => !r.estornado).reduce((s, r) => s + (Number(r.valor) || 0), 0);
 
   return (
-    <div className="mt-2 pt-2 border-t" style={{ borderColor: C.line }}>
+    // Os cliques dentro do extrato não devem chegar ao card, que abre/fecha
+    // a seção ao ser clicado — senão o filtro de datas fecha sozinho.
+    <div className="mt-2 pt-2 border-t" style={{ borderColor: C.line }} onClick={(e) => e.stopPropagation()}>
       <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
       <button
         onClick={() =>
@@ -10658,7 +10660,9 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
   const totalPago = pagosPeriodo.filter((p) => !p.estornado).reduce((s, p) => s + (Number(p.valor) || 0), 0);
 
   return (
-    <div className="mt-2 pt-2 border-t" style={{ borderColor: C.line }}>
+    // Os cliques dentro do extrato não devem chegar ao card, que abre/fecha
+    // a seção ao ser clicado — senão o filtro de datas fecha sozinho.
+    <div className="mt-2 pt-2 border-t" style={{ borderColor: C.line }} onClick={(e) => e.stopPropagation()}>
       <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
       <button
         onClick={() =>
