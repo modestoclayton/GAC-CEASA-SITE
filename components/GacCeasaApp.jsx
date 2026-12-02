@@ -1979,6 +1979,12 @@ function reincluirCanceladas(chaveJS, lista, todas) {
 export default function GacCeasaApp() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("dashboard");
+  // Atalho do dashboard (+ Venda / + Compra) pode abrir a aba Registrar já no formulário certo.
+  const [registrarTipoInicial, setRegistrarTipoInicial] = useState(null);
+  const irParaRegistrar = (tipoInicial) => {
+    setRegistrarTipoInicial(tipoInicial);
+    setTab("registrar");
+  };
   const [cadastros, setCadastros] = useState(SEED_CADASTROS);
   // transacoesTodas = tudo, inclusive compras/vendas canceladas (só as listas
   // de Minhas Compras/Minhas Vendas usam). transacoes = só os pedidos ativos,
@@ -2805,10 +2811,12 @@ export default function GacCeasaApp() {
             cadastros={cadastros}
             persistTabelaTransacao={persistTabelaTransacao}
             showToast={showToast}
+            irParaRegistrar={irParaRegistrar}
           />
         )}
         {tab === "registrar" && (
           <RegistrarTab
+            tipoInicial={registrarTipoInicial}
             cadastros={cadastros}
             transacoes={transacoes}
             transacoesTodas={transacoesTodas}
@@ -2899,7 +2907,7 @@ export default function GacCeasaApp() {
           active={tab === "registrar"}
           icon={PlusCircle}
           label="Registrar"
-          onClick={() => setTab("registrar")}
+          onClick={() => irParaRegistrar(null)}
         />
         <NavButton
           active={tab === "estoque"}
@@ -3088,7 +3096,7 @@ function LancarCompraDoPedido({ pedido, faltaQtd, cadastros, transacoes, persist
   );
 }
 
-function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdutores, transacoes, cadastros, persistTabelaTransacao, showToast }) {
+function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdutores, transacoes, cadastros, persistTabelaTransacao, showToast, irParaRegistrar }) {
   const [dataSelecionada, setDataSelecionada] = useState(todayISO());
   const [alertasAbertos, setAlertasAbertos] = useState(true);
   const [acoesFinAbertas, setAcoesFinAbertas] = useState(false);
@@ -3225,6 +3233,25 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
           tone={dashboard.perdaHoje > 0 ? "rust" : "green"}
           icon={TrendingDown}
         />
+        {/* Atalhos para lançar uma venda ou compra nova, direto no formulário em Registrar */}
+        <div className="rounded-xl overflow-hidden flex flex-col" style={{ border: `1px solid ${C.line}` }}>
+          <button
+            onClick={() => irParaRegistrar && irParaRegistrar("venda")}
+            className="flex-1 py-3 px-3 text-left"
+            style={{ background: C.blue600, color: "#fff" }}
+          >
+            <div className="font-bold text-sm">+ Venda</div>
+            <div className="text-xs opacity-80">lança venda nova</div>
+          </button>
+          <button
+            onClick={() => irParaRegistrar && irParaRegistrar("compra")}
+            className="flex-1 py-3 px-3 text-left"
+            style={{ background: C.green700, color: "#fff", borderTop: "1px solid rgba(255,255,255,0.25)" }}
+          >
+            <div className="font-bold text-sm">+ Compra</div>
+            <div className="text-xs opacity-80">lança compra nova</div>
+          </button>
+        </div>
       </div>
 
       <ListaCascata
@@ -3455,8 +3482,8 @@ function BlocoGrandeMovimento({ label, sub, icon: Icon, corA, corB, onClick }) {
   );
 }
 
-function RegistrarTab({ cadastros, transacoes, transacoesTodas, persistCadastros, persistTabelaCadastro, persistTransacoes, persistTabelaTransacao, persistVariasTabelasTransacao, showToast, setRecibo }) {
-  const [tipo, setTipo] = useState(null); // null = menu inicial
+function RegistrarTab({ tipoInicial = null, cadastros, transacoes, transacoesTodas, persistCadastros, persistTabelaCadastro, persistTransacoes, persistTabelaTransacao, persistVariasTabelasTransacao, showToast, setRecibo }) {
+  const [tipo, setTipo] = useState(tipoInicial); // null = menu inicial; "venda" / "compra" = abre o formulário direto
 
   if (!tipo) {
     return (
