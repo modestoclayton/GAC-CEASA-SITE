@@ -566,18 +566,22 @@ const SESSAO_EMPRESA_KEY = "gac-sessao-empresa";
 /* ---------------------------------------------------------------------- */
 /* Small UI atoms                                                         */
 /* ---------------------------------------------------------------------- */
-function CrateTag({ label, value, sub, tone = "amber", icon: Icon }) {
+function CrateTag({ label, value, sub, tone = "amber", icon: Icon, onClick }) {
   const bg = tone === "amber" ? C.amber500 : tone === "rust" ? C.rust : C.green700;
   const fg = "#FFFFFF";
   return (
     <div
-      className="relative rounded-2xl p-3.5 overflow-hidden"
+      onClick={onClick}
+      className={"relative rounded-2xl p-3.5 overflow-hidden" + (onClick ? " cursor-pointer active:scale-[0.98] transition-transform" : "")}
       style={{
         background: bg,
         color: fg,
         boxShadow: "0 6px 18px rgba(0,0,0,0.28)",
       }}
     >
+      {onClick && (
+        <span className="absolute right-2.5 top-2 text-base font-bold opacity-80">›</span>
+      )}
       {Icon && (
         <div
           className="flex items-center justify-center rounded-xl mb-2"
@@ -1981,10 +1985,11 @@ export default function GacCeasaApp() {
   const [tab, setTab] = useState("dashboard");
   // Atalho do dashboard (+ Venda / + Compra) pode abrir a aba Registrar já no formulário certo.
   const [registrarTipoInicial, setRegistrarTipoInicial] = useState(null);
-  const irParaRegistrar = (tipoInicial) => {
+  const irParaTela = (aba, tipoInicial = null) => {
     setRegistrarTipoInicial(tipoInicial);
-    setTab("registrar");
+    setTab(aba);
   };
+  const irParaRegistrar = (tipoInicial) => irParaTela("registrar", tipoInicial);
   const [cadastros, setCadastros] = useState(SEED_CADASTROS);
   // transacoesTodas = tudo, inclusive compras/vendas canceladas (só as listas
   // de Minhas Compras/Minhas Vendas usam). transacoes = só os pedidos ativos,
@@ -2812,6 +2817,7 @@ export default function GacCeasaApp() {
             persistTabelaTransacao={persistTabelaTransacao}
             showToast={showToast}
             irParaRegistrar={irParaRegistrar}
+            irParaTela={irParaTela}
           />
         )}
         {tab === "registrar" && (
@@ -3096,7 +3102,49 @@ function LancarCompraDoPedido({ pedido, faltaQtd, cadastros, transacoes, persist
   );
 }
 
-function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdutores, transacoes, cadastros, persistTabelaTransacao, showToast, irParaRegistrar }) {
+// Painel que sobe por baixo com a lista do que um card do dashboard conta.
+function GavetaDashboard({ titulo, resumo, grupos, onFechar }) {
+  const vazio = grupos.every((g) => g.itens.length === 0);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end" style={{ background: "rgba(0,0,0,0.6)" }} onClick={onFechar}>
+      <div
+        className="w-full rounded-t-2xl p-4 overflow-y-auto"
+        style={{ background: C.card, borderTop: `2px solid ${C.amber500}`, maxHeight: "78vh" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-between items-center mb-1">
+          <div className="font-bold text-lg" style={{ fontFamily: displayFont, color: C.ink }}>{titulo}</div>
+          <button onClick={onFechar} className="px-3 py-1.5 rounded-lg text-sm font-bold" style={{ background: C.cardAlt, color: C.ink }}>
+            Fechar
+          </button>
+        </div>
+        <div className="text-sm mb-3" style={{ color: C.amber500 }}>{resumo}</div>
+        {vazio && <div className="text-sm" style={{ color: C.inkSoft }}>Nada lançado nesse dia.</div>}
+        {grupos.map((g) => g.itens.length > 0 && (
+          <div key={g.nome} className="mb-3">
+            <div className="text-xs font-bold uppercase tracking-wide mb-1.5" style={{ color: C.inkSoft }}>{g.nome}</div>
+            {g.itens.map((it, i) => (
+              <div
+                key={i}
+                onClick={it.onClick}
+                className={"flex justify-between items-center gap-3 p-3 rounded-xl mb-1.5" + (it.onClick ? " cursor-pointer" : "")}
+                style={{ background: C.cardAlt, border: `1px solid ${C.line}` }}
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-sm truncate" style={{ color: C.ink }}>{it.titulo}</div>
+                  {it.sub && <div className="text-xs" style={{ color: C.inkSoft }}>{it.sub}</div>}
+                </div>
+                <div className="font-bold text-sm whitespace-nowrap" style={{ color: it.cor || C.amber500 }}>{it.valor}</div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdutores, transacoes, cadastros, persistTabelaTransacao, showToast, irParaRegistrar, irParaTela }) {
   const [dataSelecionada, setDataSelecionada] = useState(todayISO());
   const [alertasAbertos, setAlertasAbertos] = useState(true);
   const [acoesFinAbertas, setAcoesFinAbertas] = useState(false);
@@ -3107,6 +3155,8 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
   // ainda, abre sozinha a empresa que tem coisa pra comprar e deixa fechada
   // a que já está toda comprada.
   const [empresasPedidoAbertas, setEmpresasPedidoAbertas] = useState({});
+  // Qual card foi tocado (abre a gaveta com a lista dele); null = nenhuma aberta.
+  const [gaveta, setGaveta] = useState(null);
 
   // Calcula totais de CX para o dia selecionado
   const comprasDodia = transacoes.compras.filter((c) => c.data === dataSelecionada);
@@ -3175,8 +3225,137 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
     }, {})
   ).sort((a, b) => (b.emAberto > 0) - (a.emAberto > 0) || a.nome.localeCompare(b.nome, "pt-BR"));
 
+  // Listas das gavetas: "hoje" para os cards de valor do dia; a data escolhida para os de CX.
+  const hojeISO = todayISO();
+  const vendasHoje = transacoes.vendas.filter((v) => v.data === hojeISO);
+  const comprasHojeLista = transacoes.compras.filter((c) => c.data === hojeISO);
+  const perdasHoje = (transacoes.perdas || []).filter((p) => p.data === hojeISO);
+  const nomeProdutorDo = (id) => cadastros.produtores.find((p) => p.id === id)?.nome || "—";
+  const nomeClienteDo = (id) => cadastros.clientes.find((c) => c.id === id)?.nome || "—";
+  const unidadeDe = (produto) => unidadeDoProduto(produto, cadastros.produtos);
+  const porGrupo = (lista, chaveDe, nomeDe, itemDe) => {
+    const mapa = {};
+    lista.forEach((x) => {
+      const k = chaveDe(x);
+      if (!mapa[k]) mapa[k] = { nome: nomeDe(k), itens: [] };
+      mapa[k].itens.push(itemDe(x));
+    });
+    return Object.values(mapa);
+  };
+  const itemCompra = (c) => ({
+    titulo: c.produto,
+    sub: `${Number(c.quantidade)} ${unidadeDe(c.produto)}`,
+    valor: fmtMoney(c.valorTotal),
+  });
+  const itemVenda = (v) => ({
+    titulo: v.produto,
+    sub: `${Number(v.quantidade)} ${unidadeDe(v.produto)}`,
+    valor: fmtMoney(v.valorFinal ?? v.valorTotal),
+  });
+  const irEAfechar = (aba) => {
+    setGaveta(null);
+    irParaTela(aba);
+  };
+
+  const montarGaveta = (chave) => {
+    switch (chave) {
+      case "cx-compradas":
+        return {
+          titulo: "CX compradas",
+          resumo: `${totalCxCompradas.toFixed(1).replace(/\.0$/, "")} CX em ${fmtDate(dataSelecionada)}`,
+          grupos: porGrupo(comprasDodia, (c) => c.produtorId, nomeProdutorDo, itemCompra),
+        };
+      case "compras-valor":
+        return {
+          titulo: "Compras de hoje",
+          resumo: `Total: ${fmtMoney(dashboard.comprasHoje)}`,
+          grupos: porGrupo(comprasHojeLista, (c) => c.produtorId, nomeProdutorDo, itemCompra),
+        };
+      case "cx-vendidas":
+        return {
+          titulo: "CX vendidas",
+          resumo: `${totalCxVendidas.toFixed(1).replace(/\.0$/, "")} CX em ${fmtDate(dataSelecionada)}`,
+          grupos: porGrupo(vendasDoDia, (v) => v.clienteId, nomeClienteDo, itemVenda),
+        };
+      case "faturamento":
+        return {
+          titulo: "Faturamento de hoje",
+          resumo: `Total: ${fmtMoney(dashboard.faturamentoHoje)}`,
+          grupos: porGrupo(vendasHoje, (v) => v.clienteId, nomeClienteDo, (v) => ({
+            titulo: v.produto,
+            sub: `${Number(v.quantidade)} ${unidadeDe(v.produto)}`,
+            valor: fmtMoney(v.valorTotal),
+          })),
+        };
+      case "lucro": {
+        const r = calcularLucroDoDia(transacoes, cadastros, hojeISO);
+        return {
+          titulo: "Lucro bruto de hoje",
+          resumo: `Lucro: ${fmtMoney(dashboard.lucroHoje)}`,
+          grupos: [
+            {
+              nome: "Por produto",
+              itens: r.porProduto.map((g) => ({
+                titulo: g.chave + (g.semCusto ? " ⚠️" : ""),
+                sub: `vendido ${fmtMoney(g.valor)} · custo ${fmtMoney(g.custo)}`,
+                valor: fmtMoney(g.lucro),
+                cor: g.lucro >= 0 ? "#9fe04b" : "#ff8a6b",
+              })),
+            },
+          ],
+        };
+      }
+      case "receber":
+        return {
+          titulo: "A receber",
+          resumo: `Total em aberto: ${fmtMoney(dashboard.contasReceber)}`,
+          grupos: [
+            {
+              nome: "Clientes",
+              itens: contaClientes
+                .filter((c) => c.saldo > 0.009)
+                .sort((a, b) => b.saldo - a.saldo)
+                .map((c) => ({
+                  titulo: c.nome,
+                  sub: c.limiteCredito > 0 ? `limite ${fmtMoney(c.limiteCredito)}` : "",
+                  valor: fmtMoney(c.saldo),
+                  onClick: () => irEAfechar("conta"),
+                })),
+            },
+          ],
+        };
+      case "perda":
+        return {
+          titulo: "Perdas de hoje",
+          resumo: `Total: ${fmtMoney(dashboard.perdaHoje)}`,
+          grupos: [
+            {
+              nome: "Perdas lançadas",
+              itens: perdasHoje.map((p) => ({
+                titulo: p.produto,
+                sub: `${Number(p.quantidade)} ${p.motivo ? "· " + p.motivo : ""}`,
+                valor: fmtMoney(p.valorPerdido),
+                cor: "#ff8a6b",
+              })),
+            },
+          ],
+        };
+      default:
+        return null;
+    }
+  };
+  const gavetaAtual = gaveta ? montarGaveta(gaveta) : null;
+
   return (
     <div>
+      {gavetaAtual && (
+        <GavetaDashboard
+          titulo={gavetaAtual.titulo}
+          resumo={gavetaAtual.resumo}
+          grupos={gavetaAtual.grupos}
+          onFechar={() => setGaveta(null)}
+        />
+      )}
       {/* Filtro de Data */}
       <div className="mb-4">
         <Field label="📅 Selecione a Data">
@@ -3191,13 +3370,23 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
 
       {/* Cards de CX Compradas e Vendidas */}
       <div className="grid grid-cols-2 gap-3 mb-4">
-        <Card style={{ background: C.green700, borderLeft: "4px solid " + C.amber500 }}>
+        <Card
+          onClick={() => setGaveta("cx-compradas")}
+          className="relative cursor-pointer"
+          style={{ background: C.green700, borderLeft: "4px solid " + C.amber500 }}
+        >
+          <span className="absolute right-2.5 top-2 text-base font-bold opacity-80">›</span>
           <div className="text-xs" style={{ color: C.inkSoft }}>📦 CX COMPRADAS</div>
           <div className="text-2xl font-bold" style={{ color: C.amber500 }}>{totalCxCompradas.toFixed(1).replace(/\.0$/, "")}</div>
           <div className="text-xs" style={{ color: C.inkSoft }}>{fmtDate(dataSelecionada)}</div>
         </Card>
         
-        <Card style={{ background: C.green700, borderLeft: "4px solid " + C.amber500 }}>
+        <Card
+          onClick={() => setGaveta("cx-vendidas")}
+          className="relative cursor-pointer"
+          style={{ background: C.green700, borderLeft: "4px solid " + C.amber500 }}
+        >
+          <span className="absolute right-2.5 top-2 text-base font-bold opacity-80">›</span>
           <div className="text-xs" style={{ color: C.inkSoft }}>🛒 CX VENDIDAS</div>
           <div className="text-2xl font-bold" style={{ color: C.amber500 }}>{totalCxVendidas.toFixed(1).replace(/\.0$/, "")}</div>
           <div className="text-xs" style={{ color: C.inkSoft }}>{fmtDate(dataSelecionada)}</div>
@@ -3207,28 +3396,33 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <CrateTag
           label="Faturamento Hoje"
+          onClick={() => setGaveta("faturamento")}
           value={fmtMoney(dashboard.faturamentoHoje)}
           icon={TrendingUp}
         />
         <CrateTag
           label="Compras Hoje"
+          onClick={() => setGaveta("compras-valor")}
           value={fmtMoney(dashboard.comprasHoje)}
           tone="green"
           icon={ShoppingCart}
         />
         <CrateTag
           label="Lucro Bruto Hoje"
+          onClick={() => setGaveta("lucro")}
           value={fmtMoney(dashboard.lucroHoje)}
           icon={TrendingUp}
         />
         <CrateTag
           label="A Receber"
+          onClick={() => setGaveta("receber")}
           value={fmtMoney(dashboard.contasReceber)}
           tone={dashboard.contasReceber > 0 ? "rust" : "green"}
           icon={Wallet}
         />
         <CrateTag
           label="Perda Hoje"
+          onClick={() => setGaveta("perda")}
           value={fmtMoney(dashboard.perdaHoje)}
           tone={dashboard.perdaHoje > 0 ? "rust" : "green"}
           icon={TrendingDown}
