@@ -4695,6 +4695,14 @@ function gerarPDFVales(compras, dataSelecionada, cadastros) {
 
 // Relatório do que está em aberto (pendente) de um cliente ou produtor.
 // "debitos" já vem com status/saldoAberto (calcularStatusPagamentos).
+// Valor unitário de uma venda: o preço digitado no lançamento; se não houver,
+// deriva do valor total dividido pela quantidade.
+function valorUnitarioDebito(d) {
+  if (Number(d.precoUnit) > 0) return Number(d.precoUnit);
+  const qtd = Number(d.quantidade) || 0;
+  return qtd > 0 ? (Number(d.valor) || 0) / qtd : 0;
+}
+
 function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = []) {
   const pagosValidos = pagos
     .filter((p) => !p.estornado)
@@ -4727,6 +4735,7 @@ function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = []) {
       (d) => `<tr>
         <td style="padding:6px;border-bottom:1px solid #D8CBA0;">${fmtDate(d.data)}</td>
         <td style="padding:6px;border-bottom:1px solid #D8CBA0;text-align:right;">${d.quantidade ?? "—"}</td>
+        <td style="padding:6px;border-bottom:1px solid #D8CBA0;text-align:right;">${fmtMoney(valorUnitarioDebito(d))}</td>
         <td style="padding:6px;border-bottom:1px solid #D8CBA0;">${d.produto || "—"}</td>
         <td style="padding:6px;border-bottom:1px solid #D8CBA0;text-align:right;">${fmtMoney(d.valor)}</td>
         <td style="padding:6px;border-bottom:1px solid #D8CBA0;text-align:right;font-weight:bold;">${fmtMoney(d.saldoAberto)}</td>
@@ -4752,9 +4761,9 @@ function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = []) {
       abertos.length === 0
         ? `<p style="font-size:14px;">Nada em aberto. Tudo quitado.</p>`
         : `<table>
-            <thead><tr><th>Data</th><th style="text-align:right;">Qtd</th><th>Produto</th><th style="text-align:right;">Valor</th><th style="text-align:right;">Em aberto</th><th>Situação</th></tr></thead>
+            <thead><tr><th>Data</th><th style="text-align:right;">Qtd</th><th style="text-align:right;">V. Unit.</th><th>Produto</th><th style="text-align:right;">Valor</th><th style="text-align:right;">Em aberto</th><th>Situação</th></tr></thead>
             <tbody>${linhas}</tbody>
-            <tfoot><tr><td colspan="4" style="padding:10px 6px;font-weight:bold;">Total em aberto</td><td style="padding:10px 6px;text-align:right;font-weight:bold;color:#1F4A30;font-size:15px;">${fmtMoney(total)}</td><td></td></tr></tfoot>
+            <tfoot><tr><td colspan="5" style="padding:10px 6px;font-weight:bold;">Total em aberto</td><td style="padding:10px 6px;text-align:right;font-weight:bold;color:#1F4A30;font-size:15px;">${fmtMoney(total)}</td><td></td></tr></tfoot>
           </table>`
     }
     ${secaoPagos}
@@ -5454,10 +5463,11 @@ function gerarPDFRelatorioPeriodo(titulo, inicio, fim, res, vendas, cadastros) {
   res.porCliente.forEach((g) => {
     html += `<tr><td>${nomeCli(g.chave)}</td><td>${Number(g.caixas.toFixed(1))}</td><td>R$ ${g.valor.toFixed(2)}</td><td>R$ ${g.custo.toFixed(2)}</td><td style="color:${corL(g.lucro)}"><b>R$ ${g.lucro.toFixed(2)}</b></td></tr>`;
   });
-  html += `</table><h2>Por produto</h2><table><tr><th>Produto</th><th>Qtd</th><th>Vendido</th><th>Custo</th><th>Lucro</th></tr>`;
+  html += `</table><h2>Por produto</h2><table><tr><th>Produto</th><th>Qtd</th><th>V. Unit. médio</th><th>Vendido</th><th>Custo</th><th>Lucro</th></tr>`;
   res.porProduto.forEach((g) => {
     const un = unidadeDoProduto(g.chave, cadastros.produtos);
-    html += `<tr><td>${g.chave}</td><td>${Number(g.qtd.toFixed(2))} ${un}</td><td>R$ ${g.valor.toFixed(2)}</td><td>R$ ${g.custo.toFixed(2)}</td><td style="color:${corL(g.lucro)}"><b>R$ ${g.lucro.toFixed(2)}</b></td></tr>`;
+    const vunit = g.qtd > 0 ? g.valor / g.qtd : 0;
+    html += `<tr><td>${g.chave}</td><td>${Number(g.qtd.toFixed(2))} ${un}</td><td>R$ ${vunit.toFixed(2)}</td><td>R$ ${g.valor.toFixed(2)}</td><td>R$ ${g.custo.toFixed(2)}</td><td style="color:${corL(g.lucro)}"><b>R$ ${g.lucro.toFixed(2)}</b></td></tr>`;
   });
   html += `</table>`;
   if (res.temSemCusto) {
