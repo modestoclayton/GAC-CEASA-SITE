@@ -3566,6 +3566,8 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
         ))}
       </ListaCascata>
 
+      {/* Pedido de aumento: removido da tela a pedido (os dados continuam salvos). */}
+      {false && (
       <ListaCascata
         titulo="Pedidos de aumento (Distribuidor)"
         icon={ArrowUpCircle}
@@ -3596,6 +3598,7 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
           </Card>
         ))}
       </ListaCascata>
+      )}
 
       <ListaCascata
         titulo="Pedidos do Distribuidor"
