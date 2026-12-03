@@ -648,28 +648,37 @@ function SectionTitle({ children, icon: Icon }) {
 // contagem. Toca pra abrir e ver os itens. Mesmo padrão já usado em
 // "Entregues" (EntregasTab), agora reaproveitado em Alertas, Estoque e
 // Conta Corrente pra essas listas não ficarem tomando a tela toda de cara.
-function ListaCascata({ titulo, icon: Icon, count, total, aberto, onToggle, children, vazio }) {
+function ListaCascata({ titulo, icon: Icon, count, total, aberto, onToggle, onAbrirLista, children, vazio }) {
   return (
     <div className="mb-2">
-      <button
-        onClick={onToggle}
-        className="w-full flex items-center justify-between px-1 py-2"
-      >
-        <div className="flex items-center gap-2">
+      <div className="w-full flex items-center justify-between px-1 py-2">
+        <button onClick={onToggle} className="flex-1 flex items-center gap-2 text-left">
           {Icon && <Icon size={16} style={{ color: C.green700 }} />}
           <span className="font-bold text-sm" style={{ fontFamily: displayFont, color: C.green700 }}>
             {titulo} ({count})
           </span>
-        </div>
-        <ChevronRight
-          size={18}
-          style={{
-            color: C.inkSoft,
-            transform: aberto ? "rotate(90deg)" : "rotate(0deg)",
-            transition: "transform 0.15s",
-          }}
-        />
-      </button>
+        </button>
+        {onAbrirLista ? (
+          <button
+            onClick={onAbrirLista}
+            className="ml-2 px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap"
+            style={{ background: C.green700, color: "#fff" }}
+          >
+            Ver lista
+          </button>
+        ) : (
+          <button onClick={onToggle} className="flex items-center">
+            <ChevronRight
+              size={18}
+              style={{
+                color: C.inkSoft,
+                transform: aberto ? "rotate(90deg)" : "rotate(0deg)",
+                transition: "transform 0.15s",
+              }}
+            />
+          </button>
+        )}
+      </div>
       {aberto && (
         <div className="flex flex-col gap-2 mt-1">
           {(total ?? count) === 0 ? (
@@ -3340,6 +3349,23 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
             },
           ],
         };
+      case "alertas":
+        return {
+          titulo: "Alertas de estoque",
+          resumo: `${alertas.length} produto(s) abaixo do mínimo`,
+          grupos: [
+            {
+              nome: "Abaixo do mínimo",
+              itens: alertas.map((a) => ({
+                titulo: a.nome || a.produto || "—",
+                sub: `saldo ${Number(a.saldo)} / mínimo ${Number(a.estoqueMinimo)}`,
+                valor: "repor",
+                cor: "#ff8a6b",
+                onClick: () => irEAfechar("estoque"),
+              })),
+            },
+          ],
+        };
       default:
         return null;
     }
@@ -3454,6 +3480,7 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
         count={alertas.length}
         aberto={alertasAbertos}
         onToggle={() => setAlertasAbertos((v) => !v)}
+        onAbrirLista={() => setGaveta("alertas")}
         vazio="Nenhum produto abaixo do estoque mínimo."
       >
         {alertas.map((a) => (
