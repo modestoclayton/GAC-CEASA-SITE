@@ -651,34 +651,34 @@ function SectionTitle({ children, icon: Icon }) {
 function ListaCascata({ titulo, icon: Icon, count, total, aberto, onToggle, onAbrirLista, children, vazio }) {
   return (
     <div className="mb-2">
-      <div className="w-full flex items-center justify-between px-1 py-2">
-        <button onClick={onToggle} className="flex-1 flex items-center gap-2 text-left">
+      <button
+        onClick={onToggle}
+        className="w-full flex items-center justify-between px-1 py-2"
+      >
+        <div className="flex items-center gap-2">
           {Icon && <Icon size={16} style={{ color: C.green700 }} />}
           <span className="font-bold text-sm" style={{ fontFamily: displayFont, color: C.green700 }}>
             {titulo} ({count})
           </span>
+        </div>
+        <ChevronRight
+          size={18}
+          style={{
+            color: C.inkSoft,
+            transform: aberto ? "rotate(90deg)" : "rotate(0deg)",
+            transition: "transform 0.15s",
+          }}
+        />
+      </button>
+      {onAbrirLista && (
+        <button
+          onClick={onAbrirLista}
+          className="w-full mb-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+          style={{ background: C.green700, color: "#fff" }}
+        >
+          Ver lista <ChevronRight size={16} />
         </button>
-        {onAbrirLista ? (
-          <button
-            onClick={onAbrirLista}
-            className="ml-2 px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap"
-            style={{ background: C.green700, color: "#fff" }}
-          >
-            Ver lista
-          </button>
-        ) : (
-          <button onClick={onToggle} className="flex items-center">
-            <ChevronRight
-              size={18}
-              style={{
-                color: C.inkSoft,
-                transform: aberto ? "rotate(90deg)" : "rotate(0deg)",
-                transition: "transform 0.15s",
-              }}
-            />
-          </button>
-        )}
-      </div>
+      )}
       {aberto && (
         <div className="flex flex-col gap-2 mt-1">
           {(total ?? count) === 0 ? (
@@ -3349,6 +3349,62 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
             },
           ],
         };
+      case "pedidos-aumento":
+        return {
+          titulo: "Pedidos de aumento",
+          resumo: `${pedidosAumentoPendentes.length} pendente(s)`,
+          grupos: [
+            {
+              nome: "Pendentes",
+              itens: pedidosAumentoPendentes.map((p) => ({
+                titulo: `${p.produto} · +${p.quantidadeExtra}`,
+                sub: `${nomeClienteDoPedido(p.clienteId)} · ${p.distribuidorNome || ""} · ${fmtDate(p.data)}`,
+                valor: "atender",
+                cor: "#9fe04b",
+              })),
+            },
+          ],
+        };
+      case "pedidos-distribuidor":
+        return {
+          titulo: "Pedidos do Distribuidor",
+          resumo: `${pedidosDistribuidorDoDia.length} pedido(s) nesta data`,
+          grupos: pedidosPorEmpresa.map((grupo) => ({
+            nome: grupo.nome,
+            itens: grupo.pedidos.map((p) => ({
+              titulo: p.produto,
+              sub: `${p.distribuidorNome || ""}`,
+              valor: p.situacao === "atendido" ? "atendido" : "em aberto",
+              cor: p.situacao === "atendido" ? "#9fe04b" : "#ff8a6b",
+            })),
+          })),
+        };
+      case "acoes":
+        return {
+          titulo: "Alertas de pagamento",
+          resumo: `${clientesAcima.length} cliente(s) acima do limite · ${produtoresPendentes.length} produtor(es) a pagar`,
+          grupos: [
+            {
+              nome: "Clientes acima do limite",
+              itens: clientesAcima.map((c) => ({
+                titulo: c.nome,
+                sub: "cobrar",
+                valor: fmtMoney(c.saldo),
+                cor: "#ff8a6b",
+                onClick: () => irEAfechar("conta"),
+              })),
+            },
+            {
+              nome: "Produtores a pagar",
+              itens: produtoresPendentes.map((p) => ({
+                titulo: p.nome,
+                sub: "pagar",
+                valor: fmtMoney(p.saldo),
+                onClick: () => irEAfechar("conta"),
+              })),
+            },
+          ],
+        };
       case "alertas":
         return {
           titulo: "Alertas de estoque",
@@ -3502,6 +3558,7 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
         count={pedidosAumentoPendentes.length}
         aberto={pedidosAbertos}
         onToggle={() => setPedidosAbertos((v) => !v)}
+        onAbrirLista={() => setGaveta("pedidos-aumento")}
         vazio="Nenhum pedido de aumento pendente."
       >
         {pedidosAumentoPendentes.map((p) => (
@@ -3533,6 +3590,7 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
         total={pedidosDistribuidorDoDia.length}
         aberto={pedidosDistribuidorAbertos}
         onToggle={() => setPedidosDistribuidorAbertos((v) => !v)}
+        onAbrirLista={() => setGaveta("pedidos-distribuidor")}
         vazio="Nenhum pedido de Distribuidor pra esta data."
       >
         {pedidosPorEmpresa.map((grupo) => {
@@ -3627,6 +3685,7 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
           count={clientesAcima.length + produtoresPendentes.length}
           aberto={acoesFinAbertas}
           onToggle={() => setAcoesFinAbertas((v) => !v)}
+          onAbrirLista={() => setGaveta("acoes")}
           vazio="Nenhuma ação pendente."
         >
           {clientesAcima.map((c) => (
