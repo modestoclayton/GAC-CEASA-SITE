@@ -3167,7 +3167,8 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
   const [alertasAbertos, setAlertasAbertos] = useState(false);
   const [acoesFinAbertas, setAcoesFinAbertas] = useState(false);
   const [pedidosAbertos, setPedidosAbertos] = useState(false);
-  const [pedidosDistribuidorAbertos, setPedidosDistribuidorAbertos] = useState(false);
+  // Pedidos do Distribuidor continua em cascata por empresa, com os botões de compra dentro.
+  const [pedidosDistribuidorAbertos, setPedidosDistribuidorAbertos] = useState(true);
   const [pedidoLancandoId, setPedidoLancandoId] = useState(null);
   // Aba de cada empresa dentro de "Pedidos do Distribuidor". Sem escolha
   // ainda, abre sozinha a empresa que tem coisa pra comprar e deixa fechada
@@ -3603,7 +3604,6 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
         total={pedidosDistribuidorDoDia.length}
         aberto={pedidosDistribuidorAbertos}
         onToggle={() => setPedidosDistribuidorAbertos((v) => !v)}
-        onAbrirLista={() => setGaveta("pedidos-distribuidor")}
         vazio="Nenhum pedido de Distribuidor pra esta data."
       >
         {pedidosPorEmpresa.map((grupo) => {
