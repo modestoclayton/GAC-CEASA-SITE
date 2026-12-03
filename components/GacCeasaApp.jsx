@@ -3160,10 +3160,11 @@ function GavetaDashboard({ titulo, resumo, grupos, onFechar }) {
 
 function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdutores, transacoes, cadastros, persistTabelaTransacao, showToast, irParaRegistrar, irParaTela }) {
   const [dataSelecionada, setDataSelecionada] = useState(todayISO());
-  const [alertasAbertos, setAlertasAbertos] = useState(true);
+  // Listas agora abrem na gaveta ("Ver lista"), então começam fechadas.
+  const [alertasAbertos, setAlertasAbertos] = useState(false);
   const [acoesFinAbertas, setAcoesFinAbertas] = useState(false);
-  const [pedidosAbertos, setPedidosAbertos] = useState(true);
-  const [pedidosDistribuidorAbertos, setPedidosDistribuidorAbertos] = useState(true);
+  const [pedidosAbertos, setPedidosAbertos] = useState(false);
+  const [pedidosDistribuidorAbertos, setPedidosDistribuidorAbertos] = useState(false);
   const [pedidoLancandoId, setPedidoLancandoId] = useState(null);
   // Aba de cada empresa dentro de "Pedidos do Distribuidor". Sem escolha
   // ainda, abre sozinha a empresa que tem coisa pra comprar e deixa fechada
@@ -3364,8 +3365,12 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
               itens: pedidosAumentoPendentes.map((p) => ({
                 titulo: `${p.produto} · +${p.quantidadeExtra}`,
                 sub: `${nomeClienteDoPedido(p.clienteId)} · ${p.distribuidorNome || ""} · ${fmtDate(p.data)}`,
-                valor: "atender",
+                valor: "✓ atender",
                 cor: "#9fe04b",
+                onClick: () => {
+                  setGaveta(null);
+                  atenderPedidoAumento(p.id);
+                },
               })),
             },
           ],
