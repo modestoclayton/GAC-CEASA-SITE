@@ -8562,6 +8562,9 @@ function MeusPedidosDistribuidorTab({ cadastros, transacoes, persistTabelaTransa
         </div>
       )}
 
+      {/* "Pedir aumento" removido do login do distribuidor: aumento agora é um novo pedido normal. */}
+      {false && (
+      <>
       <div className="flex items-center justify-between mb-2 mt-5">
         <SectionTitle icon={ArrowUpCircle}>Pedir Aumento</SectionTitle>
       </div>
@@ -8610,6 +8613,8 @@ function MeusPedidosDistribuidorTab({ cadastros, transacoes, persistTabelaTransa
             </button>
           </div>
         </Card>
+      )}
+      </>
       )}
 
       {meusPedidosAumento.length > 0 && (
