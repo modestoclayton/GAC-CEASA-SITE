@@ -651,32 +651,37 @@ function SectionTitle({ children, icon: Icon }) {
 function ListaCascata({ titulo, icon: Icon, count, total, aberto, onToggle, onAbrirLista, children, vazio }) {
   return (
     <div className="mb-2">
-      <button
-        onClick={onToggle}
-        className="w-full flex items-center justify-between px-1 py-2"
-      >
-        <div className="flex items-center gap-2">
-          {Icon && <Icon size={16} style={{ color: C.green700 }} />}
-          <span className="font-bold text-sm" style={{ fontFamily: displayFont, color: C.green700 }}>
-            {titulo} ({count})
-          </span>
-        </div>
-        <ChevronRight
-          size={18}
-          style={{
-            color: C.inkSoft,
-            transform: aberto ? "rotate(90deg)" : "rotate(0deg)",
-            transition: "transform 0.15s",
-          }}
-        />
-      </button>
-      {onAbrirLista && (
+      {onAbrirLista ? (
         <button
           onClick={onAbrirLista}
-          className="w-full mb-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+          className="w-full mb-1 py-2.5 px-3 rounded-xl flex items-center justify-between gap-2"
           style={{ background: C.green700, color: "#fff" }}
         >
-          Ver lista <ChevronRight size={16} />
+          <span className="flex items-center gap-2 font-bold text-sm" style={{ fontFamily: displayFont }}>
+            {Icon && <Icon size={16} />}
+            {titulo} ({count})
+          </span>
+          <ChevronRight size={18} />
+        </button>
+      ) : (
+        <button
+          onClick={onToggle}
+          className="w-full flex items-center justify-between px-1 py-2"
+        >
+          <div className="flex items-center gap-2">
+            {Icon && <Icon size={16} style={{ color: C.green700 }} />}
+            <span className="font-bold text-sm" style={{ fontFamily: displayFont, color: C.green700 }}>
+              {titulo} ({count})
+            </span>
+          </div>
+          <ChevronRight
+            size={18}
+            style={{
+              color: C.inkSoft,
+              transform: aberto ? "rotate(90deg)" : "rotate(0deg)",
+              transition: "transform 0.15s",
+            }}
+          />
         </button>
       )}
       {aberto && (
