@@ -650,7 +650,10 @@ function SectionTitle({ children, icon: Icon }) {
 // Conta Corrente pra essas listas não ficarem tomando a tela toda de cara.
 function ListaCascata({ titulo, icon: Icon, count, total, aberto, onToggle, onAbrirLista, children, vazio }) {
   return (
-    <div className={onAbrirLista ? "mt-4 mb-3" : "mb-2"}>
+    <div
+      className={onAbrirLista ? undefined : "mb-2"}
+      style={onAbrirLista ? { marginTop: 24, marginBottom: 14 } : undefined}
+    >
       {onAbrirLista ? (
         <button
           onClick={onAbrirLista}
