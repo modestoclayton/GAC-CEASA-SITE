@@ -1104,8 +1104,90 @@ function ehPrimeiraVendaDoPedido(v, vendas) {
   return (vendas || []).find((x) => !x.cancelada && x.clienteId === v.clienteId && x.data === v.data)?.id === v.id;
 }
 
+// Gera o PDF do recibo a partir da própria tela (A4 para pedido, A4 deitada na metade para vale).
+async function gerarArquivoPdfRecibo(area, formato, nomeArquivo) {
+  const alvo = area.querySelector(":scope > div") || area;
+  const copia = alvo.cloneNode(true);
+  copia.querySelectorAll(".no-print, button").forEach((e) => e.remove());
+  const metade = formato === "METADE";
+  const larguraMm = metade ? 140 : 190;
+  const wrap = document.createElement("div");
+  wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;color:#1C1B18;width:${larguraMm * 3.78}px;`;
+  wrap.appendChild(copia);
+  document.body.appendChild(wrap);
+  try {
+    const html2canvas = (await import("html2canvas")).default;
+    const { jsPDF } = await import("jspdf");
+    const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+    const pdf = new jsPDF({ orientation: metade ? "landscape" : "portrait", unit: "mm", format: "a4" });
+    const imgData = canvas.toDataURL("image/png");
+    const imgH = canvas.height * (larguraMm / canvas.width);
+    const alturaUtil = metade ? 194 : 281;
+    let restante = imgH;
+    let deslocamento = 0;
+    while (restante > 0) {
+      pdf.addImage(imgData, "PNG", 8, 8 - deslocamento, larguraMm, imgH);
+      restante -= alturaUtil;
+      deslocamento += alturaUtil;
+      if (restante > 0) pdf.addPage();
+    }
+    const blob = pdf.output("blob");
+    return new File([blob], nomeArquivo, { type: "application/pdf" });
+  } finally {
+    wrap.remove();
+  }
+}
+
+async function compartilharArquivoPdf(arquivo) {
+  if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+    try {
+      await navigator.share({ files: [arquivo], title: arquivo.name });
+    } catch (e) {
+      // Cancelou a folha de compartilhar: não é erro.
+    }
+    return;
+  }
+  // Sem compartilhamento de arquivo (computador): baixa o PDF.
+  const url = window.URL.createObjectURL(arquivo);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = arquivo.name;
+  link.click();
+  setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+}
+
 function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
   const isVenda = tipo === "venda";
+  const [pdfPronto, setPdfPronto] = useState(null);
+  const [pdfStatus, setPdfStatus] = useState("Preparando PDF...");
+
+  // Prepara o PDF logo ao abrir, para que o botão Gerar PDF chame o compartilhamento
+  // direto, sem esperar (o iPhone recusa compartilhar depois de uma espera).
+  useEffect(() => {
+    let cancelado = false;
+    const timer = setTimeout(async () => {
+      const area = document.querySelector(".recibo-imprimir");
+      if (!area) return;
+      const pessoa = isVenda
+        ? cadastros.clientes.find((c) => c.id === item.clienteId)?.nome
+        : cadastros.produtores.find((p) => p.id === item.produtorId)?.nome;
+      const nome = `${isVenda ? "Pedido" : "Vale"}-${slugify(pessoa)}-${item.data}.pdf`;
+      try {
+        const arquivo = await gerarArquivoPdfRecibo(area, isVenda ? "A4" : "METADE", nome);
+        if (!cancelado) {
+          setPdfPronto(arquivo);
+          setPdfStatus("");
+        }
+      } catch (e) {
+        if (!cancelado) setPdfStatus("Não foi possível preparar o PDF");
+      }
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item, tipo]);
 
   // Para vendas: agrupa TODAS as vendas do mesmo cliente
   // Para compras: agrupa TODAS as compras do mesmo clienteDestino
@@ -1175,6 +1257,14 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
             <X size={16} /> Fechar
           </button>
           <div className="flex gap-2 flex-wrap justify-end">
+            <button
+              onClick={() => pdfPronto && compartilharArquivoPdf(pdfPronto)}
+              disabled={!pdfPronto}
+              className="px-3 py-2 rounded-lg font-bold text-sm"
+              style={{ background: "#2E6DA4", color: "#fff", opacity: pdfPronto ? 1 : 0.6 }}
+            >
+              {pdfPronto ? "Gerar PDF" : pdfStatus}
+            </button>
             <button
               onClick={() => imprimirReciboComPapel(isVenda ? "A4" : "METADE")}
               className="px-4 py-2 rounded-xl font-bold text-sm text-white"
