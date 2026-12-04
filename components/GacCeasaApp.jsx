@@ -921,12 +921,15 @@ function imprimirReciboComPapel(tamanho) {
       .join("\n");
     const html =
       '<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8">' +
+      // A aba é um blob: sem <base>, os arquivos de CSS (caminhos relativos) não carregam.
+      '<base href="' + window.location.origin + '/">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Pedido</title>' +
       estilos +
       "<style>" +
       pagina +
       " .recibo-imprimir button { display:none !important; } @media print { .recibo-imprimir { background:#fff !important; } .nao-imprimir { display:none !important; } }" +
       " .nao-imprimir { font-family:Arial,sans-serif; font-size:14px; text-align:center; padding:12px; background:#f4f4f4; }" +
+      "body { font-family:-apple-system,Arial,sans-serif; }" +
       ".nao-imprimir button { background:#1F4A30; color:#fff; border:none; padding:10px 20px; border-radius:10px; font-weight:bold; font-size:14px; }" +
       "</style></head><body style=\"margin:0;background:#fff;\">" +
       '<div class="nao-imprimir"><button onclick="window.print()">Imprimir / Salvar PDF</button>' +
