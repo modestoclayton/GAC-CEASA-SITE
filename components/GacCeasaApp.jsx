@@ -908,9 +908,14 @@ function imprimirReciboComPapel(tamanho) {
       : "@page { size: A4; margin: 15mm; }";
   const estilo = document.createElement("style");
   estilo.id = "impressao-papel-recibo";
+  // A4 segue como antes. Nas térmicas, o conteúdo ocupa a largura da bobina e os botões saem do papel.
+  const termica = tamanho === "80" || tamanho === "58";
   estilo.textContent =
     pagina +
-    " @media print { html, body { background: #fff !important; } .recibo-imprimir { background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } .recibo-imprimir button { display: none !important; } .recibo-imprimir * { max-width: 100% !important; white-space: normal !important; overflow-wrap: anywhere !important; } .recibo-imprimir table { table-layout: fixed !important; width: 100% !important; } }";
+    " @media print { .recibo-imprimir { background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } }" +
+    (termica
+      ? " @media print { html, body { background: #fff !important; } .recibo-imprimir button { display: none !important; } .recibo-imprimir * { max-width: 100% !important; white-space: normal !important; overflow-wrap: anywhere !important; } .recibo-imprimir table { table-layout: fixed !important; width: 100% !important; } }"
+      : "");
   document.head.appendChild(estilo);
   window.print();
   // Fica ativa por um tempo, para o iPhone conseguir imprimir pela folha de Compartilhar.
