@@ -927,7 +927,7 @@ function imprimirReciboComPapel(tamanho) {
       estilos +
       "<style>" +
       pagina +
-      " .recibo-imprimir button { display:none !important; } @media print { .recibo-imprimir { background:#fff !important; } .nao-imprimir { display:none !important; } }" +
+      " .recibo-imprimir button { display:none !important; } @media print { html, body, .recibo-imprimir { background:#fff !important; } .recibo-imprimir { position:static !important; inset:auto !important; height:auto !important; min-height:0 !important; overflow:visible !important; padding:0 !important; } .nao-imprimir { display:none !important; } }" +
       " .nao-imprimir { font-family:Arial,sans-serif; font-size:14px; text-align:center; padding:12px; background:#f4f4f4; }" +
       "body { font-family:-apple-system,Arial,sans-serif; }" +
       ".nao-imprimir button { background:#1F4A30; color:#fff; border:none; padding:10px 20px; border-radius:10px; font-weight:bold; font-size:14px; }" +
