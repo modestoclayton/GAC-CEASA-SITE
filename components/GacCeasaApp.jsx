@@ -900,17 +900,24 @@ function agruparEntregasPapel(vendas) {
 // Imprime o recibo no tamanho escolhido (A4, 80mm ou 58mm). O tamanho vai numa
 // regra @page temporária, que é removida depois que a tela de impressão abre.
 function imprimirReciboComPapel(tamanho) {
+  // METADE: vale de compra em folha A4 deitada, ocupando só metade da folha.
+  const metade = tamanho === "METADE";
   const pagina =
     tamanho === "80"
       ? "@page { size: 80mm auto; margin: 3mm 2mm; }"
       : tamanho === "58"
       ? "@page { size: 58mm auto; margin: 2mm 1mm; }"
+      : metade
+      ? "@page { size: A4 landscape; margin: 8mm; }"
       : "@page { size: A4; margin: 15mm; }";
   const estilo = document.createElement("style");
   estilo.id = "impressao-papel-recibo";
   estilo.textContent =
     pagina +
-    " @media print { .recibo-imprimir { background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } }";
+    " @media print { .recibo-imprimir { background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } }" +
+    (metade
+      ? " @media print { .recibo-imprimir > div { width: 50% !important; max-width: 50% !important; } .recibo-imprimir button { display: none !important; } }"
+      : "");
   document.head.appendChild(estilo);
   window.print();
   setTimeout(() => estilo.remove(), 60000);
@@ -1130,7 +1137,7 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
           </button>
           <div className="flex gap-2 flex-wrap justify-end">
             <button
-              onClick={() => imprimirReciboComPapel("A4")}
+              onClick={() => imprimirReciboComPapel(isVenda ? "A4" : "METADE")}
               className="px-4 py-2 rounded-xl font-bold text-sm text-white"
               style={{ background: "#1F4A30" }}
             >
