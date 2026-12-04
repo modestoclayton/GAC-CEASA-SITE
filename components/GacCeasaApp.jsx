@@ -900,6 +900,11 @@ function agruparEntregasPapel(vendas) {
 // Imprime o recibo no tamanho escolhido (A4, 80mm ou 58mm). O tamanho vai numa
 // regra @page temporária, que é removida depois que a tela de impressão abre.
 function imprimirReciboComPapel(tamanho) {
+  // A4 (Imprimir / Salvar PDF) segue exatamente como antes: só a impressão da página.
+  if (tamanho === "A4") {
+    window.print();
+    return;
+  }
   const pagina =
     tamanho === "80"
       ? "@page { size: 80mm 297mm; margin: 3mm 2mm; }"
