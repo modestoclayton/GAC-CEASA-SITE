@@ -1160,6 +1160,7 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
   const isVenda = tipo === "venda";
   const [pdfPronto, setPdfPronto] = useState(null);
   const [pdfStatus, setPdfStatus] = useState("Preparando PDF...");
+  const [menuImprimir, setMenuImprimir] = useState(false);
 
   // Prepara o PDF logo ao abrir, para que o botão Gerar PDF chame o compartilhamento
   // direto, sem esperar (o iPhone recusa compartilhar depois de uma espera).
@@ -1256,36 +1257,62 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
           >
             <X size={16} /> Fechar
           </button>
-          <div className="flex gap-2 flex-wrap justify-end">
+          <div className="relative">
             <button
-              onClick={() => pdfPronto && compartilharArquivoPdf(pdfPronto)}
-              disabled={!pdfPronto}
-              className="px-3 py-2 rounded-lg font-bold text-sm"
-              style={{ background: "#2E6DA4", color: "#fff", opacity: pdfPronto ? 1 : 0.6 }}
-            >
-              {pdfPronto ? "Gerar PDF" : pdfStatus}
-            </button>
-            <button
-              onClick={() => imprimirReciboComPapel(isVenda ? "A4" : "METADE")}
+              onClick={() => setMenuImprimir((v) => !v)}
               className="px-4 py-2 rounded-xl font-bold text-sm text-white"
               style={{ background: "#1F4A30" }}
             >
-              Imprimir
+              Imprimir ▾
             </button>
-            <button
-              onClick={() => imprimirReciboComPapel("80")}
-              className="px-3 py-2 rounded-xl font-bold text-sm text-white"
-              style={{ background: "#6E6650" }}
-            >
-              Térmica 80mm
-            </button>
-            <button
-              onClick={() => imprimirReciboComPapel("58")}
-              className="px-3 py-2 rounded-xl font-bold text-sm text-white"
-              style={{ background: "#6E6650" }}
-            >
-              Térmica 58mm
-            </button>
+            {menuImprimir && (
+              <div
+                className="absolute right-0 mt-2 rounded-xl shadow-lg overflow-hidden flex flex-col"
+                style={{ background: "#fff", border: "1px solid #D8D4C6", minWidth: 220, zIndex: 60 }}
+              >
+                <button
+                  onClick={() => {
+                    setMenuImprimir(false);
+                    if (pdfPronto) compartilharArquivoPdf(pdfPronto);
+                  }}
+                  disabled={!pdfPronto}
+                  className="px-4 py-3 text-left font-bold text-sm"
+                  style={{ color: "#2E6DA4", opacity: pdfPronto ? 1 : 0.6 }}
+                >
+                  {pdfPronto ? "Gerar PDF" : pdfStatus}
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuImprimir(false);
+                    imprimirReciboComPapel(isVenda ? "A4" : "METADE");
+                  }}
+                  className="px-4 py-3 text-left font-bold text-sm"
+                  style={{ color: "#1F4A30" }}
+                >
+                  Imprimir na folha
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuImprimir(false);
+                    imprimirReciboComPapel("80");
+                  }}
+                  className="px-4 py-3 text-left font-bold text-sm"
+                  style={{ color: "#6E6650" }}
+                >
+                  Térmica 80mm
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuImprimir(false);
+                    imprimirReciboComPapel("58");
+                  }}
+                  className="px-4 py-3 text-left font-bold text-sm"
+                  style={{ color: "#6E6650" }}
+                >
+                  Térmica 58mm
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
