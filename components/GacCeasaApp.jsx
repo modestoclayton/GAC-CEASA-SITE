@@ -899,6 +899,14 @@ function agruparEntregasPapel(vendas) {
 // quem recebe conferirem que chegou o produto certo, na quantidade certa.
 // Imprime o recibo no tamanho escolhido (A4, 80mm ou 58mm). O tamanho vai numa
 // regra @page temporária, que é removida depois que a tela de impressão abre.
+// No iPhone (iOS), window.print() dentro do próprio app não responde em alguns
+// aparelhos. Nesse caso o recibo é copiado para uma aba nova do Safari, onde a
+// impressão funciona. Os demais aparelhos continuam imprimindo direto.
+function ehIOS() {
+  const ua = navigator.userAgent || "";
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
 function imprimirReciboComPapel(tamanho) {
   const pagina =
     tamanho === "80"
@@ -906,6 +914,28 @@ function imprimirReciboComPapel(tamanho) {
       : tamanho === "58"
       ? "@page { size: 58mm auto; margin: 2mm 1mm; }"
       : "@page { size: A4; margin: 15mm; }";
+  const area = document.querySelector(".recibo-imprimir");
+  if (ehIOS() && area) {
+    const estilos = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((e) => e.outerHTML)
+      .join("\n");
+    const html =
+      '<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Pedido</title>' +
+      estilos +
+      "<style>" +
+      pagina +
+      " .recibo-imprimir button { display:none !important; } @media print { .recibo-imprimir { background:#fff !important; } .nao-imprimir { display:none !important; } }" +
+      " .nao-imprimir { font-family:Arial,sans-serif; font-size:14px; text-align:center; padding:12px; background:#f4f4f4; }" +
+      ".nao-imprimir button { background:#1F4A30; color:#fff; border:none; padding:10px 20px; border-radius:10px; font-weight:bold; font-size:14px; }" +
+      "</style></head><body style=\"margin:0;background:#fff;\">" +
+      '<div class="nao-imprimir"><button onclick="window.print()">Imprimir / Salvar PDF</button>' +
+      "<div style=\"margin-top:6px;font-size:12px;\">Se preferir, toque em Compartilhar e escolha Imprimir.</div></div>" +
+      area.outerHTML +
+      "</body></html>";
+    abrirImpressao(html, "pedido.html");
+    return;
+  }
   const estilo = document.createElement("style");
   estilo.id = "impressao-papel-recibo";
   estilo.textContent =
