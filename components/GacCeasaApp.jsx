@@ -900,37 +900,20 @@ function agruparEntregasPapel(vendas) {
 // Imprime o recibo no tamanho escolhido (A4, 80mm ou 58mm). O tamanho vai numa
 // regra @page temporária, que é removida depois que a tela de impressão abre.
 function imprimirReciboComPapel(tamanho) {
-  // A4 (Imprimir / Salvar PDF): só o fundo branco na impressão, para não sair o verde do recibo numa página extra.
-  if (tamanho === "A4") {
-    const estiloA4 = document.createElement("style");
-    estiloA4.id = "impressao-papel-recibo";
-    estiloA4.textContent =
-      "@media print { html, body, .recibo-imprimir { background: #fff !important; } }";
-    document.head.appendChild(estiloA4);
-    window.print();
-    setTimeout(() => estiloA4.remove(), 600000);
-    return;
-  }
   const pagina =
     tamanho === "80"
-      ? "@page { size: 80mm 297mm; margin: 3mm 2mm; }"
+      ? "@page { size: 80mm auto; margin: 3mm 2mm; }"
       : tamanho === "58"
-      ? "@page { size: 58mm 297mm; margin: 2mm 1mm; }"
+      ? "@page { size: 58mm auto; margin: 2mm 1mm; }"
       : "@page { size: A4; margin: 15mm; }";
   const estilo = document.createElement("style");
   estilo.id = "impressao-papel-recibo";
-  // A4 segue como antes. Nas térmicas, o conteúdo ocupa a largura da bobina e os botões saem do papel.
-  const termica = tamanho === "80" || tamanho === "58";
   estilo.textContent =
     pagina +
-    " @media print { .recibo-imprimir { background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } }" +
-    (termica
-      ? " @media print { html, body { background: #fff !important; } .recibo-imprimir button { display: none !important; } .recibo-imprimir * { max-width: 100% !important; white-space: normal !important; overflow-wrap: anywhere !important; } .recibo-imprimir table { table-layout: fixed !important; width: 100% !important; } }"
-      : "");
+    " @media print { .recibo-imprimir { background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } }";
   document.head.appendChild(estilo);
   window.print();
-  // Fica ativa por um tempo, para o iPhone conseguir imprimir pela folha de Compartilhar.
-  setTimeout(() => estilo.remove(), 600000);
+  setTimeout(() => estilo.remove(), 60000);
 }
 
 function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
