@@ -900,9 +900,15 @@ function agruparEntregasPapel(vendas) {
 // Imprime o recibo no tamanho escolhido (A4, 80mm ou 58mm). O tamanho vai numa
 // regra @page temporária, que é removida depois que a tela de impressão abre.
 function imprimirReciboComPapel(tamanho) {
-  // A4 (Imprimir / Salvar PDF) segue exatamente como antes: só a impressão da página.
+  // A4 (Imprimir / Salvar PDF): só o fundo branco na impressão, para não sair o verde do recibo numa página extra.
   if (tamanho === "A4") {
+    const estiloA4 = document.createElement("style");
+    estiloA4.id = "impressao-papel-recibo";
+    estiloA4.textContent =
+      "@media print { html, body, .recibo-imprimir { background: #fff !important; } }";
+    document.head.appendChild(estiloA4);
     window.print();
+    setTimeout(() => estiloA4.remove(), 600000);
     return;
   }
   const pagina =
