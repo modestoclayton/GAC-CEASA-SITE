@@ -4985,13 +4985,16 @@ const BARRA_IMPRESSAO_HTML = `<div class="barra-imp"><button onclick="window.pri
 // Se o navegador bloquear a aba (bloqueador de pop-up), cai pro download
 // como plano B, pra nunca falhar silenciosamente sem entregar nada.
 function abrirImpressao(html, nomeArquivoFallback) {
-  const blob = new Blob([html], { type: "text/html" });
-  const url = window.URL.createObjectURL(blob);
-  const janela = window.open(url, "_blank");
-  if (!janela) {
-    baixarHtml(html, nomeArquivoFallback || "documento.html");
+  // Escreve o relatório direto na aba nova, em vez de usar um endereço temporário (blob),
+  // que no iPhone abre com erro 404.
+  const janela = window.open("", "_blank");
+  if (janela) {
+    janela.document.open();
+    janela.document.write(html);
+    janela.document.close();
+    return;
   }
-  setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+  baixarHtml(html, nomeArquivoFallback || "documento.html");
 }
 
 function slugify(texto) {
