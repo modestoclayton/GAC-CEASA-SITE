@@ -910,9 +910,9 @@ function ehIOS() {
 function imprimirReciboComPapel(tamanho) {
   const pagina =
     tamanho === "80"
-      ? "@page { size: 80mm auto; margin: 3mm 2mm; }"
+      ? "@page { size: 80mm 297mm; margin: 3mm 2mm; }"
       : tamanho === "58"
-      ? "@page { size: 58mm auto; margin: 2mm 1mm; }"
+      ? "@page { size: 58mm 297mm; margin: 2mm 1mm; }"
       : "@page { size: A4; margin: 15mm; }";
   const area = document.querySelector(".recibo-imprimir");
   if (ehIOS() && area) {
