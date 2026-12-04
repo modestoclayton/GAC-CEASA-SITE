@@ -1270,7 +1270,7 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
               className="px-4 py-2 rounded-xl font-bold text-sm text-white"
               style={{ background: "#1F4A30" }}
             >
-              Imprimir / Salvar PDF
+              Imprimir
             </button>
             <button
               onClick={() => imprimirReciboComPapel("80")}
