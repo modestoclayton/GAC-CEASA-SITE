@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste de impressão</title>
+<style>
+  body { font-family: -apple-system, Arial, sans-serif; margin: 0; padding: 16px; background: #fff; color: #1C1B18; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  p { font-size: 14px; line-height: 1.4; }
+  .caixa { border: 1px solid #ccc; border-radius: 10px; padding: 12px; margin: 12px 0; }
+  button { display: block; width: 100%; margin: 8px 0; padding: 14px; border: none; border-radius: 10px; background: #1F4A30; color: #fff; font-size: 16px; font-weight: bold; }
+  .resultado { min-height: 20px; font-size: 14px; font-weight: bold; color: #8a2b1f; }
+  .fixo { position: fixed; inset: 0; z-index: 50; background: #F4F2EA; overflow-y: auto; padding: 16px; }
+  .fixo .topo { display: flex; justify-content: space-between; align-items: center; }
+  .fixo .topo button { width: auto; padding: 10px 14px; }
+  .fixo .fechar { background: #6E6650; }
+  .oculto { display: none; }
+</style>
+</head>
+<body>
+<h1>Teste de impressão</h1>
+<p>Toque em cada botão e veja o que acontece. Na linha de resultado aparece se o toque foi registrado.</p>
+
+<div class="caixa">
+  <p><b>1. Imprimir direto</b></p>
+  <button id="b1">Imprimir (1)</button>
+</div>
+
+<div class="caixa">
+  <p><b>2. Imprimir com atraso</b></p>
+  <button id="b2">Imprimir com atraso (2)</button>
+</div>
+
+<div class="caixa">
+  <p><b>3. Abrir tela cheia e imprimir de dentro dela</b></p>
+  <button id="b3">Abrir tela cheia (3)</button>
+</div>
+
+<div class="resultado" id="resultado">Ainda não tocou em nada.</div>
+
+<div class="fixo oculto" id="tela">
+  <div class="topo">
+    <button class="fechar" id="fechar">Fechar</button>
+    <button id="b4">Imprimir de dentro (4)</button>
+  </div>
+  <div class="caixa" style="margin-top:16px;">
+    <p><b>Conteúdo de teste</b></p>
+    <p>Pedido de venda de teste. Se esta tela sair na impressão, a impressão funcionou.</p>
+  </div>
+</div>
+
+<script>
+  var res = document.getElementById('resultado');
+  function marca(texto) { res.textContent = texto; }
+  document.getElementById('b1').addEventListener('click', function () {
+    marca('Toque 1 registrado. Chamando impressão...');
+    window.print();
+  });
+  document.getElementById('b2').addEventListener('click', function () {
+    marca('Toque 2 registrado. Imprimindo em 0,5 s...');
+    setTimeout(function () { window.print(); }, 500);
+  });
+  document.getElementById('b3').addEventListener('click', function () {
+    marca('Toque 3 registrado. Tela cheia aberta.');
+    document.getElementById('tela').classList.remove('oculto');
+  });
+  document.getElementById('fechar').addEventListener('click', function () {
+    marca('Fechar registrado.');
+    document.getElementById('tela').classList.add('oculto');
+  });
+  document.getElementById('b4').addEventListener('click', function () {
+    marca('Toque 4 registrado. Chamando impressão de dentro da tela cheia...');
+    window.print();
+  });
+</script>
+</body>
+</html>
