@@ -5648,7 +5648,7 @@ function gerarPDFRecibosEntrega(vendas, dataSelecionada, cadastros) {
   abrirImpressao(html, `Recibos-Entrega-${dataSelecionada}.html`);
 }
 /* GERADOR DE PDF - RELATÓRIO DE VENDAS DO DIA */
-function gerarPDFRelatorioVendas(vendas, dataSelecionada, cadastros, lucroDia) {
+function gerarPDFRelatorioVendas(vendas, dataSelecionada, cadastros, lucroDia, retornarHtml = false) {
   const porCliente = {};
   vendas.forEach(v => {
     if (!porCliente[v.clienteId]) porCliente[v.clienteId] = [];
@@ -5706,7 +5706,86 @@ function gerarPDFRelatorioVendas(vendas, dataSelecionada, cadastros, lucroDia) {
 
   html += `<div class="total-geral">Total Geral do Dia: R$ ${totalValorGeral.toFixed(2)}</div>`;
   html += `</body></html>`;
+  if (retornarHtml) return html;
   abrirImpressao(html, `Relatorio-Vendas-${dataSelecionada}.html`);
+}
+
+// Transforma um relatório em HTML (o mesmo que abre para imprimir) em um PDF A4.
+// O HTML é carregado num quadro isolado, para não misturar o CSS do relatório com o app.
+async function gerarArquivoPdfDeHtml(html, nomeArquivo) {
+  const quadro = document.createElement("iframe");
+  quadro.style.cssText = "position:fixed;left:-10000px;top:0;width:718px;height:1000px;border:0;background:#fff;";
+  document.body.appendChild(quadro);
+  try {
+    await new Promise((resolve) => {
+      quadro.onload = resolve;
+      quadro.srcdoc = html;
+    });
+    const doc = quadro.contentDocument;
+    doc.querySelectorAll(".barra-imp, .nao-imprimir").forEach((e) => e.remove());
+    const html2canvas = (await import("html2canvas")).default;
+    const { jsPDF } = await import("jspdf");
+    const canvas = await html2canvas(doc.body, { scale: 2, backgroundColor: "#ffffff", useCORS: true, windowWidth: 718 });
+    const larguraMm = 190;
+    const imgH = canvas.height * (larguraMm / canvas.width);
+    const alturaUtil = 281;
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    // JPEG (e não PNG) para o arquivo ficar bem menor, sem perda visível no papel
+    const imgData = canvas.toDataURL("image/jpeg", 0.92);
+    let restante = imgH;
+    let deslocamento = 0;
+    while (restante > 0) {
+      pdf.addImage(imgData, "JPEG", 8, 8 - deslocamento, larguraMm, imgH);
+      restante -= alturaUtil;
+      deslocamento += alturaUtil;
+      if (restante > 0) pdf.addPage();
+    }
+    const blob = pdf.output("blob");
+    return new File([blob], nomeArquivo, { type: "application/pdf" });
+  } finally {
+    quadro.remove();
+  }
+}
+
+// Botão Gerar PDF do relatório de vendas do dia. Prepara o PDF ao abrir a tela,
+// para que o compartilhamento abra direto no toque (o iPhone recusa depois de uma espera).
+function BotaoPdfRelatorioVendas({ vendasDoDia, dataSelecionada, cadastros, lucroDia }) {
+  const [pdfPronto, setPdfPronto] = useState(null);
+  const [pdfStatus, setPdfStatus] = useState("Preparando PDF...");
+
+  useEffect(() => {
+    let cancelado = false;
+    setPdfPronto(null);
+    setPdfStatus("Preparando PDF...");
+    const timer = setTimeout(async () => {
+      try {
+        const html = gerarPDFRelatorioVendas(vendasDoDia, dataSelecionada, cadastros, lucroDia, true);
+        const arquivo = await gerarArquivoPdfDeHtml(html, `Relatorio-Vendas-${dataSelecionada}.pdf`);
+        if (!cancelado) {
+          setPdfPronto(arquivo);
+          setPdfStatus("");
+        }
+      } catch (e) {
+        if (!cancelado) setPdfStatus("Não foi possível preparar o PDF");
+      }
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataSelecionada, vendasDoDia.length, lucroDia]);
+
+  return (
+    <button
+      onClick={() => pdfPronto && compartilharArquivoPdf(pdfPronto)}
+      disabled={!pdfPronto}
+      className="w-full px-4 py-3 rounded-lg font-bold text-sm mt-2"
+      style={{ background: "#2E6DA4", color: "#fff", opacity: pdfPronto ? 1 : 0.6 }}
+    >
+      {pdfPronto ? "📄 Gerar PDF" : pdfStatus}
+    </button>
+  );
 }
 
 /* ====================================================================== */
@@ -6502,6 +6581,12 @@ function RelatorioVendasTab({ cadastros, transacoes, persistTabelaTransacao, per
             );
           })}
 
+          <BotaoPdfRelatorioVendas
+            vendasDoDia={vendasDoDia}
+            dataSelecionada={dataSelecionada}
+            cadastros={cadastros}
+            lucroDia={lucroDia}
+          />
           <button
             onClick={() => gerarPDFRelatorioVendas(vendasDoDia, dataSelecionada, cadastros, lucroDia)}
             className="w-full px-4 py-3 rounded-lg font-bold text-sm mt-2"
