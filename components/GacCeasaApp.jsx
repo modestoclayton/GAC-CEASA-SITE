@@ -917,38 +917,6 @@ function imprimirReciboComPapel(tamanho) {
       : metade
       ? "@page { size: A4 landscape; margin: 8mm; }"
       : "@page { size: A4; margin: 15mm; }";
-  const area = document.querySelector(".recibo-imprimir");
-  if (ehIOS() && area) {
-    const estilos = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-      .map((e) => e.outerHTML)
-      .join("\n");
-    const larguraConteudo = metade ? "50%" : "100%";
-    const html =
-      '<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8">' +
-      // A aba é um blob: sem <base>, os arquivos de CSS (caminhos relativos) não carregam.
-      '<base href="' + window.location.origin + '/">' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Recibo</title>' +
-      estilos +
-      "<style>" +
-      pagina +
-      " body { font-family:-apple-system,Arial,sans-serif; } " +
-      ".nao-imprimir { font-family:Arial,sans-serif; font-size:14px; text-align:center; padding:12px; background:#f4f4f4; } " +
-      ".nao-imprimir button { background:#1F4A30; color:#fff; border:none; padding:10px 20px; border-radius:10px; font-weight:bold; font-size:14px; } " +
-      "@media print { html, body { background:#fff !important; height:auto !important; overflow:visible !important; } " +
-      ".nao-imprimir { display:none !important; } .recibo-imprimir button { display:none !important; } " +
-      ".recibo-imprimir, .recibo-imprimir * { background-color:transparent !important; background-image:none !important; height:auto !important; min-height:0 !important; max-height:none !important; overflow:visible !important; } " +
-      ".recibo-imprimir { position:static !important; inset:auto !important; background:#fff !important; padding:0 !important; } " +
-      ".recibo-imprimir > div { width:" + larguraConteudo + " !important; max-width:" + larguraConteudo + " !important; padding:0 !important; } " +
-      ".recibo-imprimir * { max-width:100% !important; white-space:normal !important; overflow-wrap:anywhere !important; } " +
-      ".recibo-imprimir table { table-layout:fixed !important; width:100% !important; } } " +
-      "</style></head><body style=\"margin:0;background:#fff;\">" +
-      '<div class="nao-imprimir"><button onclick="window.print()">Imprimir / Salvar PDF</button>' +
-      '<div style="margin-top:6px;font-size:12px;">Se preferir, toque em Compartilhar e escolha Imprimir.</div></div>' +
-      area.outerHTML +
-      "</body></html>";
-    abrirImpressao(html, "recibo.html");
-    return;
-  }
   const estilo = document.createElement("style");
   estilo.id = "impressao-papel-recibo";
   estilo.textContent =
@@ -1257,6 +1225,15 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
           >
             <X size={16} /> Fechar
           </button>
+          <div className="flex gap-2 items-start">
+            <button
+              onClick={() => pdfPronto && compartilharArquivoPdf(pdfPronto)}
+              disabled={!pdfPronto}
+              className="px-3 py-2 rounded-xl font-bold text-sm text-white"
+              style={{ background: "#2E6DA4", opacity: pdfPronto ? 1 : 0.6 }}
+            >
+              {pdfPronto ? "Gerar PDF" : pdfStatus}
+            </button>
           <div className="relative">
             <button
               onClick={() => setMenuImprimir((v) => !v)}
@@ -1270,17 +1247,6 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
                 className="absolute right-0 mt-2 rounded-xl shadow-lg overflow-hidden flex flex-col"
                 style={{ background: "#fff", border: "1px solid #D8D4C6", minWidth: 220, zIndex: 60 }}
               >
-                <button
-                  onClick={() => {
-                    setMenuImprimir(false);
-                    if (pdfPronto) compartilharArquivoPdf(pdfPronto);
-                  }}
-                  disabled={!pdfPronto}
-                  className="px-4 py-3 text-left font-bold text-sm"
-                  style={{ color: "#2E6DA4", opacity: pdfPronto ? 1 : 0.6 }}
-                >
-                  {pdfPronto ? "Gerar PDF" : pdfStatus}
-                </button>
                 <button
                   onClick={() => {
                     setMenuImprimir(false);
@@ -1313,6 +1279,7 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
                 </button>
               </div>
             )}
+          </div>
           </div>
         </div>
 
