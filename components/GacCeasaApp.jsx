@@ -4490,7 +4490,7 @@ function agruparComprasPorClienteEDia(compras, anoMes, cadastros) {
   return { porCliente, ultimoDia };
 }
 
-function gerarPDFRelatorioMensalCompras(compras, anoMes, cadastros) {
+function gerarPDFRelatorioMensalCompras(compras, anoMes, cadastros, retornarHtml = false) {
   const { porCliente } = agruparComprasPorClienteEDia(compras, anoMes, cadastros);
   const clientesOrdenados = Object.keys(porCliente).sort((a, b) => {
     const nomeA = cadastros.clientes.find((c) => c.id === a)?.nome || a;
@@ -4500,6 +4500,7 @@ function gerarPDFRelatorioMensalCompras(compras, anoMes, cadastros) {
 
   if (clientesOrdenados.length === 0) {
     const htmlVazio = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório Mensal de Compras</title><style>body{font-family:Arial;margin:0}${BARRA_IMPRESSAO_CSS}</style></head><body>${BARRA_IMPRESSAO_HTML}<div style="padding:20px"><h1>📅 Relatório Mensal de Compras — ${nomeDoMes(anoMes)}</h1><p>Nenhuma compra registrada nesse mês.</p></div></body></html>`;
+    if (retornarHtml) return htmlVazio;
     abrirImpressao(htmlVazio, `Relatorio-Mensal-Compras-${anoMes}.html`);
     return;
   }
@@ -4527,6 +4528,7 @@ function gerarPDFRelatorioMensalCompras(compras, anoMes, cadastros) {
   });
 
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório Mensal de Compras — ${nomeDoMes(anoMes)}</title><style>body{font-family:Arial;margin:0}table{width:100%;border-collapse:collapse;margin-bottom:6px}th{background:#1E4A30;color:white;padding:8px;text-align:left}td{padding:6px 8px;border-bottom:1px solid #ddd}.cliente-title{background:#276642;color:white;padding:10px;margin:18px 0 8px 0;font-weight:bold;font-size:16px}.total-cliente{font-weight:bold;text-align:right;padding:8px;background:#F4F2EA}${BARRA_IMPRESSAO_CSS}</style></head><body>${BARRA_IMPRESSAO_HTML}${paginas}</body></html>`;
+  if (retornarHtml) return html;
   abrirImpressao(html, `Relatorio-Mensal-Compras-${anoMes}.html`);
 }
 
@@ -4598,6 +4600,11 @@ function RelatorioMensalComprasTab({ cadastros, transacoes }) {
             );
           })}
 
+          <BotaoGerarPdfHtml
+            gerarHtml={() => gerarPDFRelatorioMensalCompras(transacoes.compras, mesSelecionado, cadastros, true)}
+            nomeArquivo={`Relatorio-Mensal-Compras-${mesSelecionado}.pdf`}
+            chave={`mensal|${mesSelecionado}|${transacoes.compras.length}`}
+          />
           <button
             onClick={() => gerarPDFRelatorioMensalCompras(transacoes.compras, mesSelecionado, cadastros)}
             className="w-full px-4 py-3 rounded-lg font-bold text-sm mt-2"
@@ -5193,7 +5200,7 @@ function valorUnitarioDebito(d) {
   return qtd > 0 ? (Number(d.valor) || 0) / qtd : 0;
 }
 
-function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = []) {
+function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = [], retornarHtml = false) {
   const pagosValidos = pagos
     .filter((p) => !p.estornado)
     .sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
@@ -5258,6 +5265,7 @@ function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = []) {
     }
     ${secaoPagos}
     </body></html>`;
+  if (retornarHtml) return html;
   abrirImpressao(html, `Pendencias-${slugify(titulo)}-${todayISO()}.html`);
 }
 
@@ -5642,9 +5650,10 @@ function montarDocumentoRecibosEntrega(vendasDoDia, dataSelecionada, cadastros) 
 // Imprime, numa aba só, o recibo de entrega (sem preços) de TODAS as vendas
 // do dia de uma vez — inclusive as que ainda não têm placa/local/carregador
 // preenchidos (aparecem como "—", pra completar à mão se precisar).
-function gerarPDFRecibosEntrega(vendas, dataSelecionada, cadastros) {
+function gerarPDFRecibosEntrega(vendas, dataSelecionada, cadastros, retornarHtml = false) {
   if (vendas.length === 0) return;
   const html = montarDocumentoRecibosEntrega(vendas, dataSelecionada, cadastros);
+  if (retornarHtml) return html;
   abrirImpressao(html, `Recibos-Entrega-${dataSelecionada}.html`);
 }
 /* GERADOR DE PDF - RELATÓRIO DE VENDAS DO DIA */
@@ -5782,6 +5791,52 @@ function BotaoPdfRelatorioVendas({ vendasDoDia, dataSelecionada, cadastros, lucr
       disabled={!pdfPronto}
       className="w-full px-4 py-3 rounded-lg font-bold text-sm mt-2"
       style={{ background: "#2E6DA4", color: "#fff", opacity: pdfPronto ? 1 : 0.6 }}
+    >
+      {pdfPronto ? "📄 Gerar PDF" : pdfStatus}
+    </button>
+  );
+}
+
+// Botão Gerar PDF genérico para qualquer relatório que monta HTML.
+// Prepara o PDF antes do toque (o iPhone recusa compartilhar depois de uma espera).
+function BotaoGerarPdfHtml({ gerarHtml, nomeArquivo, chave, ativo = true, className, style }) {
+  const [pdfPronto, setPdfPronto] = useState(null);
+  const [pdfStatus, setPdfStatus] = useState("Preparando PDF...");
+
+  useEffect(() => {
+    let cancelado = false;
+    setPdfPronto(null);
+    setPdfStatus("Preparando PDF...");
+    if (!ativo) {
+      setPdfStatus("Sem dados para o PDF");
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const html = gerarHtml();
+        if (!html) throw new Error("sem conteúdo");
+        const arquivo = await gerarArquivoPdfDeHtml(html, nomeArquivo);
+        if (!cancelado) {
+          setPdfPronto(arquivo);
+          setPdfStatus("");
+        }
+      } catch (e) {
+        if (!cancelado) setPdfStatus("Não foi possível preparar o PDF");
+      }
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, ativo]);
+
+  return (
+    <button
+      onClick={() => pdfPronto && compartilharArquivoPdf(pdfPronto)}
+      disabled={!pdfPronto}
+      className={className || "w-full px-4 py-3 rounded-lg font-bold text-sm mt-2"}
+      style={{ background: "#2E6DA4", color: "#fff", opacity: pdfPronto ? 1 : 0.6, ...style }}
     >
       {pdfPronto ? "📄 Gerar PDF" : pdfStatus}
     </button>
@@ -6013,7 +6068,7 @@ function calcularLucroPeriodo(transacoes, cadastros, inicio, fim) {
     porCliente: Object.values(acc.mapaCliente).sort((a, b) => b.valor - a.valor),
   };
 }
-function gerarPDFRelatorioPeriodo(titulo, inicio, fim, res, vendas, cadastros) {
+function gerarPDFRelatorioPeriodo(titulo, inicio, fim, res, vendas, cadastros, retornarHtml = false) {
   const nomeCli = (id) => cadastros.clientes.find((c) => c.id === id)?.nome || "—";
   const corL = (n) => (n >= 0 ? "#1E7A45" : "#C0392B");
   const totalCaixas = vendas.reduce((s, v) => s + caixasEquivalentes(v, cadastros.produtos), 0);
@@ -6043,6 +6098,7 @@ function gerarPDFRelatorioPeriodo(titulo, inicio, fim, res, vendas, cadastros) {
     html += `<p style="font-size:12px">⚠️ Parte das vendas entrou sem custo (produto sem compra registrada nem custo médio no cadastro).</p>`;
   }
   html += `</body></html>`;
+  if (retornarHtml) return html;
   abrirImpressao(html, `Relatorio-Vendas-${inicio}-a-${fim}.html`);
 }
 function RelatorioPeriodo({ cadastros, transacoes, modo, dataRef, onMudarData, mesSel, onMudarMes }) {
@@ -6120,6 +6176,13 @@ function RelatorioPeriodo({ cadastros, transacoes, modo, dataRef, onMudarData, m
         ))}
       </Card>
 
+      <BotaoGerarPdfHtml
+        gerarHtml={() => gerarPDFRelatorioPeriodo(titulo, inicio, fim, res, vendasPeriodo, cadastros, true)}
+        nomeArquivo={`Relatorio-Vendas-${inicio}-a-${fim}.pdf`}
+        chave={`periodo|${inicio}|${fim}|${vendasPeriodo.length}`}
+        ativo={vendasPeriodo.length > 0}
+        className="w-full rounded-lg py-2.5 font-bold text-sm mb-2"
+      />
       <button
         onClick={() => gerarPDFRelatorioPeriodo(titulo, inicio, fim, res, vendasPeriodo, cadastros)}
         disabled={vendasPeriodo.length === 0}
@@ -7848,6 +7911,14 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
         );
       })()}
       {transacoes.vendas.filter((v) => v.data === dataFiltro).length > 0 && (
+        <>
+        <BotaoGerarPdfHtml
+          gerarHtml={() => gerarPDFRecibosEntrega(transacoes.vendas.filter((v) => v.data === dataFiltro), dataFiltro, cadastros, true)}
+          nomeArquivo={`Recibos-Entrega-${dataFiltro}.pdf`}
+          chave={`entrega|${dataFiltro}|${transacoes.vendas.filter((v) => v.data === dataFiltro).length}`}
+          className="w-full mt-3 px-4 py-3 rounded-xl font-bold text-sm text-white"
+          style={{ background: C.green700 }}
+        />
         <button
           onClick={() => gerarPDFRecibosEntrega(transacoes.vendas.filter((v) => v.data === dataFiltro), dataFiltro, cadastros)}
           className="w-full mt-3 px-4 py-3 rounded-xl font-bold text-sm text-white"
@@ -7855,6 +7926,7 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
         >
           🖨️ Imprimir Entregas do Dia
         </button>
+        </>
       )}
           </>
         )}
@@ -11184,6 +11256,14 @@ function ExtratoCliente({ clienteId, nome, transacoes, setRecibo, persistTabelaT
     // a seção ao ser clicado — senão o filtro de datas fecha sozinho.
     <div className="mt-2 pt-2 border-t" style={{ borderColor: C.line }} onClick={(e) => e.stopPropagation()}>
       <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
+      <BotaoGerarPdfHtml
+        gerarHtml={() =>
+          gerarPDFPendencias(`Cliente ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo, true)
+        }
+        nomeArquivo={`Pendencias-Cliente-${slugify(nome)}-${todayISO()}.pdf`}
+        chave={`pend-cli|${nome}|${periodo.de}|${periodo.ate}|${pendentes.length}`}
+        className="w-full rounded-lg py-2 text-xs font-bold mb-2"
+      />
       <button
         onClick={() =>
           gerarPDFPendencias(`Cliente ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo)
@@ -11261,6 +11341,14 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
     // a seção ao ser clicado — senão o filtro de datas fecha sozinho.
     <div className="mt-2 pt-2 border-t" style={{ borderColor: C.line }} onClick={(e) => e.stopPropagation()}>
       <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
+      <BotaoGerarPdfHtml
+        gerarHtml={() =>
+          gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo, true)
+        }
+        nomeArquivo={`Pendencias-Produtor-${slugify(nome)}-${todayISO()}.pdf`}
+        chave={`pend-prod|${nome}|${periodo.de}|${periodo.ate}|${pendentes.length}`}
+        className="w-full rounded-lg py-2 text-xs font-bold mb-2"
+      />
       <button
         onClick={() =>
           gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo)
