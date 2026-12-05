@@ -935,33 +935,8 @@ function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
   const grupoPapel = agruparEntregasPapel(transacoes?.vendas || []).find((g) => g.some((v) => v.id === item.id)) || [item];
   const unidade = unidadeDoProduto(item.produto, cadastros.produtos);
   const entrega = item.entrega || {};
-  const [pdfPronto, setPdfPronto] = useState(null);
-  const [pdfStatus, setPdfStatus] = useState("Preparando PDF...");
   const [menuImprimir, setMenuImprimir] = useState(false);
-
-  // Prepara o PDF ao abrir (mesmo mecanismo do vale e do pedido)
-  useEffect(() => {
-    let cancelado = false;
-    const timer = setTimeout(async () => {
-      const area = document.querySelector(".recibo-imprimir");
-      if (!area) return;
-      const nome = `Recibo-Entrega-${slugify(cliente?.nome)}-${item.data}.pdf`;
-      try {
-        const arquivo = await gerarArquivoPdfRecibo(area, "A4", nome);
-        if (!cancelado) {
-          setPdfPronto(arquivo);
-          setPdfStatus("");
-        }
-      } catch (e) {
-        if (!cancelado) setPdfStatus("Não foi possível preparar o PDF");
-      }
-    }, 300);
-    return () => {
-      cancelado = true;
-      clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item]);
+  // (o PDF é preparado pelo MenuGerarPdfRecibo, que está no topo da tela)
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto recibo-imprimir" style={{ background: "#F4F2EA" }}>
@@ -971,14 +946,11 @@ function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
             <X size={20} /> Fechar
           </button>
           <div className="flex gap-2 flex-wrap justify-end">
-            <button
-              onClick={() => pdfPronto && compartilharArquivoPdf(pdfPronto)}
-              disabled={!pdfPronto}
-              className="px-3 py-2 rounded-lg font-bold text-sm"
-              style={{ background: "#2E6DA4", color: "#fff", opacity: pdfPronto ? 1 : 0.6 }}
-            >
-              {pdfPronto ? "Gerar PDF" : pdfStatus}
-            </button>
+            <MenuGerarPdfRecibo
+              formatoFolha="A4"
+              nomeBase={`Recibo-Entrega-${slugify(cliente?.nome)}-${item.data}`}
+              chave={`entrega|${item.id}`}
+            />
             <div className="relative">
               <button
                 onClick={() => setMenuImprimir((v) => !v)}
@@ -1137,8 +1109,12 @@ async function gerarArquivoPdfRecibo(area, formato, nomeArquivo) {
   const alvo = area.querySelector(":scope > div") || area;
   const copia = alvo.cloneNode(true);
   copia.querySelectorAll(".no-print, button").forEach((e) => e.remove());
+  // formato: "A4" (folha inteira), "METADE" (meia folha deitada), "80" (térmica 80mm) ou "58" (térmica 58mm)
+  const termica = formato === "80" || formato === "58";
   const metade = formato === "METADE";
-  const larguraMm = metade ? 140 : 190;
+  const larguraPapel = formato === "80" ? 80 : formato === "58" ? 58 : 0;
+  const margemTermica = termica ? (formato === "80" ? 3 : 2) : 0;
+  const larguraMm = termica ? larguraPapel - margemTermica * 2 : metade ? 140 : 190;
   const wrap = document.createElement("div");
   wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;color:#1C1B18;width:${larguraMm * 3.78}px;`;
   wrap.appendChild(copia);
@@ -1147,14 +1123,22 @@ async function gerarArquivoPdfRecibo(area, formato, nomeArquivo) {
     const html2canvas = (await import("html2canvas")).default;
     const { jsPDF } = await import("jspdf");
     const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
-    const pdf = new jsPDF({ orientation: metade ? "landscape" : "portrait", unit: "mm", format: "a4" });
-    const imgData = canvas.toDataURL("image/png");
+    const imgData = canvas.toDataURL("image/jpeg", 0.92);
     const imgH = canvas.height * (larguraMm / canvas.width);
+    let pdf;
+    if (termica) {
+      // Térmica: a página tem a largura do rolo e a altura do próprio recibo (um só trecho contínuo)
+      pdf = new jsPDF({ unit: "mm", format: [larguraPapel, imgH + margemTermica * 2] });
+      pdf.addImage(imgData, "JPEG", margemTermica, margemTermica, larguraMm, imgH);
+      const blob = pdf.output("blob");
+      return new File([blob], nomeArquivo, { type: "application/pdf" });
+    }
+    pdf = new jsPDF({ orientation: metade ? "landscape" : "portrait", unit: "mm", format: "a4" });
     const alturaUtil = metade ? 194 : 281;
     let restante = imgH;
     let deslocamento = 0;
     while (restante > 0) {
-      pdf.addImage(imgData, "PNG", 8, 8 - deslocamento, larguraMm, imgH);
+      pdf.addImage(imgData, "JPEG", 8, 8 - deslocamento, larguraMm, imgH);
       restante -= alturaUtil;
       deslocamento += alturaUtil;
       if (restante > 0) pdf.addPage();
@@ -1164,6 +1148,85 @@ async function gerarArquivoPdfRecibo(area, formato, nomeArquivo) {
   } finally {
     wrap.remove();
   }
+}
+
+// Botão Gerar PDF em lista: folha (A4 ou meia folha), térmica 80mm e térmica 58mm.
+// Prepara os três arquivos ao abrir a tela, para o compartilhamento abrir direto no toque.
+function MenuGerarPdfRecibo({ formatoFolha, nomeBase, chave }) {
+  const [arquivos, setArquivos] = useState({});
+  const [status, setStatus] = useState("Preparando PDF...");
+  const [aberto, setAberto] = useState(false);
+
+  useEffect(() => {
+    let cancelado = false;
+    setArquivos({});
+    setStatus("Preparando PDF...");
+    const timer = setTimeout(async () => {
+      const area = document.querySelector(".recibo-imprimir");
+      if (!area) return;
+      const formatos = [
+        [formatoFolha, formatoFolha === "METADE" ? "meia-folha" : "folha"],
+        ["80", "80mm"],
+        ["58", "58mm"],
+      ];
+      for (const [fmt, rotulo] of formatos) {
+        try {
+          const arquivo = await gerarArquivoPdfRecibo(area, fmt, `${nomeBase}-${rotulo}.pdf`);
+          if (cancelado) return;
+          setArquivos((atual) => ({ ...atual, [fmt]: arquivo }));
+        } catch (e) {
+          // Se um formato falhar, os outros continuam disponíveis
+        }
+      }
+      if (!cancelado) setStatus("");
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+
+  const pronto = Object.keys(arquivos).length > 0;
+  const opcoes = [
+    { fmt: formatoFolha, texto: formatoFolha === "METADE" ? "PDF meia folha" : "PDF folha A4" },
+    { fmt: "80", texto: "PDF 80mm" },
+    { fmt: "58", texto: "PDF 58mm" },
+  ];
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => pronto && setAberto((v) => !v)}
+        disabled={!pronto}
+        className="px-3 py-2 rounded-xl font-bold text-sm text-white"
+        style={{ background: "#2E6DA4", opacity: pronto ? 1 : 0.6 }}
+      >
+        {pronto ? "Gerar PDF ▾" : status}
+      </button>
+      {aberto && pronto && (
+        <div
+          className="absolute right-0 mt-2 rounded-xl shadow-lg overflow-hidden flex flex-col"
+          style={{ background: "#fff", border: "1px solid #D8D4C6", minWidth: 220, zIndex: 60 }}
+        >
+          {opcoes.map((o) => (
+            <button
+              key={o.fmt}
+              onClick={() => {
+                setAberto(false);
+                if (arquivos[o.fmt]) compartilharArquivoPdf(arquivos[o.fmt]);
+              }}
+              disabled={!arquivos[o.fmt]}
+              className="px-4 py-3 text-left font-bold text-sm"
+              style={{ color: "#2E6DA4", opacity: arquivos[o.fmt] ? 1 : 0.5 }}
+            >
+              {o.texto}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 async function compartilharArquivoPdf(arquivo) {
@@ -1186,37 +1249,10 @@ async function compartilharArquivoPdf(arquivo) {
 
 function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
   const isVenda = tipo === "venda";
-  const [pdfPronto, setPdfPronto] = useState(null);
-  const [pdfStatus, setPdfStatus] = useState("Preparando PDF...");
   const [menuImprimir, setMenuImprimir] = useState(false);
-
-  // Prepara o PDF logo ao abrir, para que o botão Gerar PDF chame o compartilhamento
-  // direto, sem esperar (o iPhone recusa compartilhar depois de uma espera).
-  useEffect(() => {
-    let cancelado = false;
-    const timer = setTimeout(async () => {
-      const area = document.querySelector(".recibo-imprimir");
-      if (!area) return;
-      const pessoa = isVenda
-        ? cadastros.clientes.find((c) => c.id === item.clienteId)?.nome
-        : cadastros.produtores.find((p) => p.id === item.produtorId)?.nome;
-      const nome = `${isVenda ? "Pedido" : "Vale"}-${slugify(pessoa)}-${item.data}.pdf`;
-      try {
-        const arquivo = await gerarArquivoPdfRecibo(area, isVenda ? "A4" : "METADE", nome);
-        if (!cancelado) {
-          setPdfPronto(arquivo);
-          setPdfStatus("");
-        }
-      } catch (e) {
-        if (!cancelado) setPdfStatus("Não foi possível preparar o PDF");
-      }
-    }, 300);
-    return () => {
-      cancelado = true;
-      clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item, tipo]);
+  const pessoaRecibo = isVenda
+    ? cadastros.clientes.find((c) => c.id === item.clienteId)?.nome
+    : cadastros.produtores.find((p) => p.id === item.produtorId)?.nome;
 
   // Para vendas: agrupa TODAS as vendas do mesmo cliente
   // Para compras: agrupa TODAS as compras do mesmo clienteDestino
@@ -1286,14 +1322,11 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
             <X size={16} /> Fechar
           </button>
           <div className="flex gap-2 items-start">
-            <button
-              onClick={() => pdfPronto && compartilharArquivoPdf(pdfPronto)}
-              disabled={!pdfPronto}
-              className="px-3 py-2 rounded-xl font-bold text-sm text-white"
-              style={{ background: "#2E6DA4", opacity: pdfPronto ? 1 : 0.6 }}
-            >
-              {pdfPronto ? "Gerar PDF" : pdfStatus}
-            </button>
+            <MenuGerarPdfRecibo
+              formatoFolha={isVenda ? "A4" : "METADE"}
+              nomeBase={`${isVenda ? "Pedido" : "Vale"}-${slugify(pessoaRecibo)}-${item.data}`}
+              chave={`${tipo}|${item.data}|${item.clienteId || ""}|${item.produtorId || ""}|${item.clienteDestino || ""}`}
+            />
           <div className="relative">
             <button
               onClick={() => setMenuImprimir((v) => !v)}
