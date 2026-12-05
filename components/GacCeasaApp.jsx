@@ -5168,7 +5168,7 @@ function baixarHtml(html, nomeArquivo) {
 // Barra fixa com o botão de impressão, reaproveitada em todos os relatórios
 // que abrem numa aba nova pra imprimir/salvar como PDF.
 const BARRA_IMPRESSAO_CSS = `.barra-imp{position:sticky;top:0;background:#fff;padding:10px 16px;box-shadow:0 2px 8px rgba(0,0,0,0.15);text-align:right;}@media print{.barra-imp{display:none!important}}`;
-const BARRA_IMPRESSAO_HTML = `<div class="barra-imp"><button onclick="window.print()" style="background:#1F4A30;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;font-size:14px;cursor:pointer;">🖨️ Imprimir / Salvar PDF</button></div>`;
+const BARRA_IMPRESSAO_HTML = `<div class="barra-imp"><button onclick="window.close()" style="background:#6E6650;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;font-size:14px;cursor:pointer;margin-right:8px;">← Fechar</button><button onclick="window.print()" style="background:#1F4A30;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;font-size:14px;cursor:pointer;">🖨️ Imprimir / Salvar PDF</button></div>`;
 
 // Abre o relatório numa aba nova, já pronta pra imprimir ou salvar como PDF
 // pelo próprio navegador — em vez de baixar um arquivo .html separado.
