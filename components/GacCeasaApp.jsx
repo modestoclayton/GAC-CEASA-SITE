@@ -935,6 +935,32 @@ function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
   const grupoPapel = agruparEntregasPapel(transacoes?.vendas || []).find((g) => g.some((v) => v.id === item.id)) || [item];
   const unidade = unidadeDoProduto(item.produto, cadastros.produtos);
   const entrega = item.entrega || {};
+  const [pdfPronto, setPdfPronto] = useState(null);
+  const [pdfStatus, setPdfStatus] = useState("Preparando PDF...");
+
+  // Prepara o PDF ao abrir (mesmo mecanismo do vale e do pedido)
+  useEffect(() => {
+    let cancelado = false;
+    const timer = setTimeout(async () => {
+      const area = document.querySelector(".recibo-imprimir");
+      if (!area) return;
+      const nome = `Recibo-Entrega-${slugify(cliente?.nome)}-${item.data}.pdf`;
+      try {
+        const arquivo = await gerarArquivoPdfRecibo(area, "A4", nome);
+        if (!cancelado) {
+          setPdfPronto(arquivo);
+          setPdfStatus("");
+        }
+      } catch (e) {
+        if (!cancelado) setPdfStatus("Não foi possível preparar o PDF");
+      }
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item]);
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto recibo-imprimir" style={{ background: "#F4F2EA" }}>
@@ -944,6 +970,14 @@ function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
             <X size={20} /> Fechar
           </button>
           <div className="flex gap-2 flex-wrap justify-end">
+            <button
+              onClick={() => pdfPronto && compartilharArquivoPdf(pdfPronto)}
+              disabled={!pdfPronto}
+              className="px-3 py-2 rounded-lg font-bold text-sm"
+              style={{ background: "#2E6DA4", color: "#fff", opacity: pdfPronto ? 1 : 0.6 }}
+            >
+              {pdfPronto ? "Gerar PDF" : pdfStatus}
+            </button>
             <button
               onClick={() => imprimirReciboComPapel("A4")}
               className="px-3 py-2 rounded-lg font-bold text-sm"
