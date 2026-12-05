@@ -937,6 +937,7 @@ function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
   const entrega = item.entrega || {};
   const [pdfPronto, setPdfPronto] = useState(null);
   const [pdfStatus, setPdfStatus] = useState("Preparando PDF...");
+  const [menuImprimir, setMenuImprimir] = useState(false);
 
   // Prepara o PDF ao abrir (mesmo mecanismo do vale e do pedido)
   useEffect(() => {
@@ -978,27 +979,52 @@ function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
             >
               {pdfPronto ? "Gerar PDF" : pdfStatus}
             </button>
-            <button
-              onClick={() => imprimirReciboComPapel("A4")}
-              className="px-3 py-2 rounded-lg font-bold text-sm"
-              style={{ background: "#1F4A30", color: "#fff" }}
-            >
-              Imprimir / Salvar PDF
-            </button>
-            <button
-              onClick={() => imprimirReciboComPapel("80")}
-              className="px-3 py-2 rounded-lg font-bold text-sm"
-              style={{ background: "#6E6650", color: "#fff" }}
-            >
-              Térmica 80mm
-            </button>
-            <button
-              onClick={() => imprimirReciboComPapel("58")}
-              className="px-3 py-2 rounded-lg font-bold text-sm"
-              style={{ background: "#6E6650", color: "#fff" }}
-            >
-              Térmica 58mm
-            </button>
+            <div className="relative">
+              <button
+                onClick={() => setMenuImprimir((v) => !v)}
+                className="px-3 py-2 rounded-lg font-bold text-sm"
+                style={{ background: "#1F4A30", color: "#fff" }}
+              >
+                Imprimir ▾
+              </button>
+              {menuImprimir && (
+                <div
+                  className="absolute right-0 mt-2 rounded-xl shadow-lg overflow-hidden flex flex-col"
+                  style={{ background: "#fff", border: "1px solid #D8D4C6", minWidth: 220, zIndex: 60 }}
+                >
+                  <button
+                    onClick={() => {
+                      setMenuImprimir(false);
+                      imprimirReciboComPapel("A4");
+                    }}
+                    className="px-4 py-3 text-left font-bold text-sm"
+                    style={{ color: "#1F4A30" }}
+                  >
+                    Imprimir na folha
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMenuImprimir(false);
+                      imprimirReciboComPapel("80");
+                    }}
+                    className="px-4 py-3 text-left font-bold text-sm"
+                    style={{ color: "#6E6650" }}
+                  >
+                    Térmica 80mm
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMenuImprimir(false);
+                      imprimirReciboComPapel("58");
+                    }}
+                    className="px-4 py-3 text-left font-bold text-sm"
+                    style={{ color: "#6E6650" }}
+                  >
+                    Térmica 58mm
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -5731,7 +5757,8 @@ async function gerarArquivoPdfDeHtml(html, nomeArquivo) {
       quadro.srcdoc = html;
     });
     const doc = quadro.contentDocument;
-    doc.querySelectorAll(".barra-imp, .nao-imprimir").forEach((e) => e.remove());
+    // Tira os botões da página (barra de impressão e botões das térmicas), para não aparecerem no PDF
+    doc.querySelectorAll(".barra-imp, .nao-imprimir, .botao-imprimir, button").forEach((e) => e.remove());
     const html2canvas = (await import("html2canvas")).default;
     const { jsPDF } = await import("jspdf");
     const canvas = await html2canvas(doc.body, { scale: 2, backgroundColor: "#ffffff", useCORS: true, windowWidth: 718 });
