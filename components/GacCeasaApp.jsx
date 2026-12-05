@@ -5138,6 +5138,7 @@ function montarDocumentoVales(listaGrupos, dataSelecionada, cadastros) {
     </script>
     </head><body>
     <div class="barra-topo">
+      <button class="botao-imprimir" onclick="window.close()" style="background:#6E6650;margin-right:8px;">← Fechar</button>
       <button class="botao-imprimir" onclick="imprimirModo('grande')">🖨️ Imprimir (Folha Grande)</button>
       <button class="botao-imprimir" onclick="imprimirModo('termica80')" style="margin-left:8px;background:#6E6650;">🖨️ Térmica 80mm</button>
       <button class="botao-imprimir" onclick="imprimirModo('termica58')" style="margin-left:8px;background:#6E6650;">🖨️ Térmica 58mm</button>
@@ -5604,6 +5605,7 @@ function montarDocumentoRecibosEntrega(vendasDoDia, dataSelecionada, cadastros) 
     </style>
     </head><body>
     <div class="barra-topo">
+      <button class="botao-imprimir" onclick="window.close()" style="background:#6E6650;margin-right:8px;">← Fechar</button>
       <button class="botao-imprimir" onclick="imprimirModo('grande')">🖨️ Imprimir (Folha Grande)</button>
       <button class="botao-imprimir" onclick="imprimirTermicaSeparada('termica80')" style="margin-left:8px;background:#6E6650;">🖨️ Térmica 80mm</button>
       <button class="botao-imprimir" onclick="imprimirTermicaSeparada('termica58')" style="margin-left:8px;background:#6E6650;">🖨️ Térmica 58mm</button>
