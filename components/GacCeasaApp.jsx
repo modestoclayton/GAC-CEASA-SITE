@@ -921,7 +921,7 @@ function imprimirReciboComPapel(tamanho) {
   estilo.id = "impressao-papel-recibo";
   estilo.textContent =
     pagina +
-    " @media print { .recibo-imprimir { background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } }" +
+    " @media print { .recibo-imprimir { background: #fff !important; position: static !important; inset: auto !important; height: auto !important; overflow: visible !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } .recibo-imprimir .print\\:hidden { display: none !important; } }" +
     (metade
       ? " @media print { .recibo-imprimir > div { width: 50% !important; max-width: 50% !important; } .recibo-imprimir button { display: none !important; } }"
       : "");
