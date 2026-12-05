@@ -921,7 +921,7 @@ function imprimirReciboComPapel(tamanho) {
   estilo.id = "impressao-papel-recibo";
   estilo.textContent =
     pagina +
-    " @media print { html, body, #__next { background: #fff !important; height: auto !important; overflow: visible !important; } body * { visibility: hidden !important; } .recibo-imprimir, .recibo-imprimir * { visibility: visible !important; } .recibo-imprimir { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } .recibo-imprimir .print\\:hidden { display: none !important; } }" +
+    " @media print { html, body { background: #fff !important; height: auto !important; overflow: visible !important; } #__next { height: 0 !important; min-height: 0 !important; overflow: hidden !important; background: #fff !important; } body * { visibility: hidden !important; } .recibo-imprimir, .recibo-imprimir * { visibility: visible !important; } .recibo-imprimir { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; background: #fff !important; } .recibo-imprimir > div { max-width: 100% !important; padding: 0 !important; } .recibo-imprimir .print\\:hidden { display: none !important; } }" +
     (metade
       ? " @media print { .recibo-imprimir > div { width: 50% !important; max-width: 50% !important; } .recibo-imprimir button { display: none !important; } }"
       : "");
