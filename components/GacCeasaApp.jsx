@@ -857,8 +857,13 @@ function ToastBanner({ toast }) {
 const FUNCOES = [
   {
     id: "gestor",
-    label: "Comprador / Vendedor",
+    label: "Comprador",
     desc: "Acesso completo: dashboard, compras, vendas, estoque e contas.",
+  },
+  {
+    id: "vendedor",
+    label: "Vendedor",
+    desc: "Só estoque, lançar venda e confirmar entregas.",
   },
   {
     id: "conferente",
@@ -2255,6 +2260,7 @@ export default function GacCeasaApp() {
   const [toast, setToast] = useState(null);
   const [recibo, setRecibo] = useState(null); // { tipo: 'venda'|'compra', item } | null
   const [perfil, setPerfil] = useState(null); // { nome, funcao } | null
+  const [abaVendedor, setAbaVendedor] = useState("estoque"); // "estoque" | "vender" | "entregas"
   const [erroCarregamento, setErroCarregamento] = useState(null);
   const [sessaoEmpresa, setSessaoEmpresa] = useState(null); // { accessToken, refreshToken, empresa } | null
   const [carregandoSessao, setCarregandoSessao] = useState(true);
@@ -2672,6 +2678,21 @@ export default function GacCeasaApp() {
         }
       }
 
+      if (novoPerfil.funcao === "vendedor") {
+        // Vendedor precisa estar cadastrado em Contas → Gerenciar Acesso como "Vendedor".
+        const equipe = normalizarEquipe(cadastros.compradoresVendedores);
+        const jaAutorizado = equipe.some(
+          (e) => e.funcao === "vendedor" && e.nome.trim().toLowerCase() === nomeNorm
+        );
+        if (!jaAutorizado) {
+          return {
+            ok: false,
+            message:
+              "Seu nome não está cadastrado como Vendedor. Peça pra quem administra te adicionar em Contas → Gerenciar Acesso.",
+          };
+        }
+      }
+
       if (novoPerfil.funcao === "distribuidor") {
         // Distribuidor vê preço e valor de uma empresa específica, então
         // (diferente de Conferente/Entregador) precisa já estar cadastrado
@@ -2875,6 +2896,83 @@ export default function GacCeasaApp() {
         transacoes={transacoes}
         onFechar={() => setRecibo(null)}
       />
+    );
+  }
+
+  /* ---------------- acesso: Vendedor (estoque, vendas e entregas, com edição) ---------------- */
+  if (perfil.funcao === "vendedor") {
+    const abasVendedor = [
+      { id: "estoque", label: "Estoque" },
+      { id: "vender", label: "Vender" },
+      { id: "entregas", label: "Entregas" },
+    ];
+    return (
+      <div
+        className="mx-auto max-w-md lg:max-w-2xl flex flex-col"
+        style={{
+          background: "linear-gradient(160deg, #173A26 0%, #0B2417 55%, #081C11 100%)",
+          minHeight: "100vh",
+          boxShadow: "0 0 60px rgba(0,0,0,0.15)",
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        }}
+      >
+        {bannerErro}
+        <PerfilHeader perfil={perfil} titulo="Vendedor" onTrocar={trocarPerfil} nomeEmpresa={cadastros.nomeEmpresa} />
+        <nav className="grid grid-cols-3 gap-2 px-4 pt-3">
+          {abasVendedor.map((a) => (
+            <button
+              key={a.id}
+              onClick={() => setAbaVendedor(a.id)}
+              className="rounded-lg px-3 py-2.5 text-sm font-bold"
+              style={{
+                background: abaVendedor === a.id ? C.green700 : C.cardAlt,
+                color: abaVendedor === a.id ? "#fff" : C.ink,
+                border: `1px solid ${abaVendedor === a.id ? C.green700 : C.line}`,
+              }}
+            >
+              {a.label}
+            </button>
+          ))}
+        </nav>
+        <main className="flex-1 px-4 py-4 overflow-y-auto">
+          {abaVendedor === "estoque" && (
+            <EstoqueTab
+              estoquePorProduto={estoquePorProduto}
+              cadastros={cadastros}
+              transacoes={transacoes}
+              persistTransacoes={persistTransacoes}
+              persistCadastros={persistCadastros}
+              persistTabelaCadastro={persistTabelaCadastro}
+              showToast={showToast}
+            />
+          )}
+          {abaVendedor === "vender" && (
+            <RegistrarTab
+              tipoInicial="venda"
+              cadastros={cadastros}
+              transacoes={transacoes}
+              transacoesTodas={transacoesTodas}
+              persistCadastros={persistCadastros}
+              persistTabelaCadastro={persistTabelaCadastro}
+              persistTransacoes={persistTransacoes}
+              persistTabelaTransacao={persistTabelaTransacao}
+              persistVariasTabelasTransacao={persistVariasTabelasTransacao}
+              showToast={showToast}
+              setRecibo={setRecibo}
+            />
+          )}
+          {abaVendedor === "entregas" && (
+            <EntregasTab
+              cadastros={cadastros}
+              transacoes={transacoes}
+              persistTransacoes={persistTransacoes}
+              showToast={showToast}
+              setRecibo={setRecibo}
+            />
+          )}
+        </main>
+        {toast && <ToastBanner toast={toast} />}
+      </div>
     );
   }
 
@@ -10263,7 +10361,8 @@ function GerenciarAcessoView({ cadastros, persistCadastros, persistTabelaCadastr
             </Field>
             <Field label="Função">
               <Select value={novaFuncao} onChange={(e) => { setNovaFuncao(e.target.value); setNovasEmpresas([]); }}>
-                <option value="gestor">Comprador/Vendedor</option>
+                <option value="gestor">Comprador</option>
+                <option value="vendedor">Vendedor</option>
                 <option value="conferente">Conferente</option>
                 <option value="entregador">Entregador</option>
                 <option value="distribuidor">Distribuidor</option>
