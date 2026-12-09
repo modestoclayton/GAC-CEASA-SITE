@@ -10583,6 +10583,27 @@ function ContaCorrenteTab({ contaClientes, contaProdutores, comissoesProdutores,
     if (showToast) showToast("Cliente cadastrado");
   };
 
+  // Cliente com vendas ou recebimentos registrados não pode ser excluído (protege o histórico).
+  const clienteTemMovimento = (clienteId) =>
+    transacoes.vendas.some((v) => v.clienteId === clienteId) ||
+    transacoes.recebimentos.some((r) => r.clienteId === clienteId);
+
+  const excluirCliente = async (cliente) => {
+    if (clienteTemMovimento(cliente.id)) {
+      window.alert(
+        `"${cliente.nome}" tem vendas ou recebimentos registrados, então não pode ser excluído.\n\nSe for um cadastro duplicado, mantenha o outro e não exclua este.`
+      );
+      return;
+    }
+    const confirmado = window.confirm(`Excluir o cadastro de "${cliente.nome}"?`);
+    if (!confirmado) return;
+    await persistTabelaCadastro(
+      "clientes",
+      cadastros.clientes.filter((c) => c.id !== cliente.id)
+    );
+    if (showToast) showToast("Cliente excluído");
+  };
+
   const editarCliente = async (dadosAtualizados) => {
     await persistTabelaCadastro(
       "clientes",
@@ -10767,16 +10788,28 @@ function ContaCorrenteTab({ contaClientes, contaProdutores, comissoesProdutores,
                         }}
                       />
                     ) : (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditandoClienteId(c.id);
-                        }}
-                        className="text-xs font-bold mt-2"
-                        style={{ color: C.amber500 }}
-                      >
-                        ✏️ Editar Cadastro
-                      </button>
+                      <div className="flex gap-4 mt-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditandoClienteId(c.id);
+                          }}
+                          className="text-xs font-bold"
+                          style={{ color: C.amber500 }}
+                        >
+                          ✏️ Editar Cadastro
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            excluirCliente(c);
+                          }}
+                          className="text-xs font-bold"
+                          style={{ color: "#B91C1C" }}
+                        >
+                          🗑️ Excluir
+                        </button>
+                      </div>
                     )}
                   </>
                 )}
