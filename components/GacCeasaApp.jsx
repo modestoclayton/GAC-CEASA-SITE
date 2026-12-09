@@ -5716,6 +5716,102 @@ function montarDocumentoRecibosEntrega(vendasDoDia, dataSelecionada, cadastros) 
 // Imprime, numa aba só, o recibo de entrega (sem preços) de TODAS as vendas
 // do dia de uma vez — inclusive as que ainda não têm placa/local/carregador
 // preenchidos (aparecem como "—", pra completar à mão se precisar).
+// PDF de térmica com um recibo por página (cada página tem a largura do rolo).
+// Assim cada recibo sai como um trecho separado, como na impressão individual.
+async function gerarPdfRecibosTermicos(vendas, dataSelecionada, cadastros, formato, nomeArquivo) {
+  const larguraPapel = formato === "80" ? 80 : 58;
+  const margem = formato === "80" ? 3 : 2;
+  const larguraMm = larguraPapel - margem * 2;
+  const grupos = agruparEntregasPapel(vendas);
+  if (grupos.length === 0) throw new Error("sem recibos");
+  const html2canvas = (await import("html2canvas")).default;
+  const { jsPDF } = await import("jspdf");
+  let pdf = null;
+  for (const grupo of grupos) {
+    const { corpoRecibo } = montarCorpoReciboEntrega(grupo, dataSelecionada, cadastros, false);
+    const wrap = document.createElement("div");
+    wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;color:#1C1B18;width:${larguraMm * 3.78}px;`;
+    wrap.innerHTML = corpoRecibo;
+    document.body.appendChild(wrap);
+    try {
+      const alvo = wrap.querySelector(".recibo-conteudo") || wrap;
+      const canvas = await html2canvas(alvo, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+      const imgData = canvas.toDataURL("image/jpeg", 0.92);
+      const imgH = canvas.height * (larguraMm / canvas.width);
+      const altura = imgH + margem * 2;
+      if (!pdf) pdf = new jsPDF({ unit: "mm", format: [larguraPapel, altura] });
+      else pdf.addPage([larguraPapel, altura]);
+      pdf.addImage(imgData, "JPEG", margem, margem, larguraMm, imgH);
+    } finally {
+      wrap.remove();
+    }
+  }
+  return new File([pdf.output("blob")], nomeArquivo, { type: "application/pdf" });
+}
+
+// Botões Gerar PDF da lista de entregas do dia: folha A4 (todos juntos),
+// térmica 80mm e térmica 58mm (um recibo por página). Os três são preparados ao abrir a tela.
+function MenuGerarPdfEntregasDia({ vendasDoDia, dataSelecionada, cadastros, chave }) {
+  const [arquivos, setArquivos] = useState({});
+  const [status, setStatus] = useState("Preparando PDFs...");
+
+  useEffect(() => {
+    let cancelado = false;
+    setArquivos({});
+    setStatus("Preparando PDFs...");
+    const timer = setTimeout(async () => {
+      const pronto = {};
+      try {
+        const html = gerarPDFRecibosEntrega(vendasDoDia, dataSelecionada, cadastros, true);
+        pronto.a4 = await gerarArquivoPdfDeHtml(html, `Recibos-Entrega-${dataSelecionada}.pdf`);
+        pronto.t80 = await gerarPdfRecibosTermicos(vendasDoDia, dataSelecionada, cadastros, "80", `Recibos-Entrega-80mm-${dataSelecionada}.pdf`);
+        pronto.t58 = await gerarPdfRecibosTermicos(vendasDoDia, dataSelecionada, cadastros, "58", `Recibos-Entrega-58mm-${dataSelecionada}.pdf`);
+        if (!cancelado) {
+          setArquivos(pronto);
+          setStatus("");
+        }
+      } catch (e) {
+        if (!cancelado) setStatus("Não foi possível preparar o PDF");
+      }
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+
+  const opcoes = [
+    { id: "a4", label: "📄 PDF folha A4" },
+    { id: "t80", label: "📄 PDF 80mm" },
+    { id: "t58", label: "📄 PDF 58mm" },
+  ];
+
+  if (status) {
+    return (
+      <button disabled className="w-full mt-3 px-4 py-3 rounded-xl font-bold text-sm text-white" style={{ background: C.green700, opacity: 0.6 }}>
+        {status}
+      </button>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-2 mt-3">
+      {opcoes.map((o) => (
+        <button
+          key={o.id}
+          onClick={() => arquivos[o.id] && compartilharArquivoPdf(arquivos[o.id])}
+          disabled={!arquivos[o.id]}
+          className="px-2 py-3 rounded-xl font-bold text-xs text-white"
+          style={{ background: C.green700, opacity: arquivos[o.id] ? 1 : 0.6 }}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function gerarPDFRecibosEntrega(vendas, dataSelecionada, cadastros, retornarHtml = false) {
   if (vendas.length === 0) return;
   const html = montarDocumentoRecibosEntrega(vendas, dataSelecionada, cadastros);
@@ -7979,12 +8075,11 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
       })()}
       {transacoes.vendas.filter((v) => v.data === dataFiltro).length > 0 && (
         <>
-        <BotaoGerarPdfHtml
-          gerarHtml={() => gerarPDFRecibosEntrega(transacoes.vendas.filter((v) => v.data === dataFiltro), dataFiltro, cadastros, true)}
-          nomeArquivo={`Recibos-Entrega-${dataFiltro}.pdf`}
+        <MenuGerarPdfEntregasDia
+          vendasDoDia={transacoes.vendas.filter((v) => v.data === dataFiltro)}
+          dataSelecionada={dataFiltro}
+          cadastros={cadastros}
           chave={`entrega|${dataFiltro}|${transacoes.vendas.filter((v) => v.data === dataFiltro).length}`}
-          className="w-full mt-3 px-4 py-3 rounded-xl font-bold text-sm text-white"
-          style={{ background: C.green700 }}
         />
         <button
           onClick={() => gerarPDFRecibosEntrega(transacoes.vendas.filter((v) => v.data === dataFiltro), dataFiltro, cadastros)}
