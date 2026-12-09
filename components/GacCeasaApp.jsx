@@ -10714,6 +10714,27 @@ function ContaCorrenteTab({ contaClientes, contaProdutores, comissoesProdutores,
     if (showToast) showToast("Cliente atualizado");
   };
 
+  // Produtor com compras ou pagamentos registrados não pode ser excluído (protege o histórico).
+  const produtorTemMovimento = (produtorId) =>
+    transacoes.compras.some((c) => c.produtorId === produtorId) ||
+    transacoes.pagamentos.some((p) => p.produtorId === produtorId);
+
+  const excluirProdutor = async (produtor) => {
+    if (produtorTemMovimento(produtor.id)) {
+      window.alert(
+        `"${produtor.nome}" tem compras ou pagamentos registrados, então não pode ser excluído.\n\nSe for um cadastro duplicado, mantenha o outro e não exclua este.`
+      );
+      return;
+    }
+    const confirmado = window.confirm(`Excluir o cadastro de "${produtor.nome}"?`);
+    if (!confirmado) return;
+    await persistTabelaCadastro(
+      "produtores",
+      cadastros.produtores.filter((p) => p.id !== produtor.id)
+    );
+    if (showToast) showToast("Produtor excluído");
+  };
+
   const editarProdutor = async (dadosAtualizados) => {
     await persistTabelaCadastro(
       "produtores",
@@ -10889,7 +10910,7 @@ function ContaCorrenteTab({ contaClientes, contaProdutores, comissoesProdutores,
                         }}
                       />
                     ) : (
-                      <div className="flex gap-4 mt-2">
+                      <div className="flex justify-between items-center mt-2">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -11031,16 +11052,28 @@ function ContaCorrenteTab({ contaClientes, contaProdutores, comissoesProdutores,
                         }}
                       />
                     ) : (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditandoProdutorId(p.id);
-                        }}
-                        className="text-xs font-bold mt-2"
-                        style={{ color: C.amber500 }}
-                      >
-                        ✏️ Editar Cadastro
-                      </button>
+                      <div className="flex justify-between items-center mt-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditandoProdutorId(p.id);
+                          }}
+                          className="text-xs font-bold"
+                          style={{ color: C.amber500 }}
+                        >
+                          ✏️ Editar Cadastro
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            excluirProdutor(p);
+                          }}
+                          className="text-xs font-bold"
+                          style={{ color: "#B91C1C" }}
+                        >
+                          🗑️ Excluir
+                        </button>
+                      </div>
                     )}
                   </>
                 )}
