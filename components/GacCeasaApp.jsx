@@ -1230,21 +1230,27 @@ function MenuGerarPdfRecibo({ formatoFolha, nomeBase, chave }) {
 }
 
 async function compartilharArquivoPdf(arquivo) {
-  if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+  // Aceita um arquivo ou uma lista (um PDF por recibo, cada um vira um trabalho de impressão).
+  const lista = Array.isArray(arquivo) ? arquivo : [arquivo];
+  if (navigator.canShare && navigator.canShare({ files: lista })) {
     try {
-      await navigator.share({ files: [arquivo], title: arquivo.name });
+      await navigator.share({ files: lista, title: lista[0].name });
     } catch (e) {
       // Cancelou a folha de compartilhar: não é erro.
     }
     return;
   }
-  // Sem compartilhamento de arquivo (computador): baixa o PDF.
-  const url = window.URL.createObjectURL(arquivo);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = arquivo.name;
-  link.click();
-  setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+  // Sem compartilhamento de arquivo (computador): baixa cada PDF.
+  lista.forEach((f, i) => {
+    setTimeout(() => {
+      const url = window.URL.createObjectURL(f);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = f.name;
+      link.click();
+      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+    }, i * 400);
+  });
 }
 
 function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
@@ -5716,9 +5722,9 @@ function montarDocumentoRecibosEntrega(vendasDoDia, dataSelecionada, cadastros) 
 // Imprime, numa aba só, o recibo de entrega (sem preços) de TODAS as vendas
 // do dia de uma vez — inclusive as que ainda não têm placa/local/carregador
 // preenchidos (aparecem como "—", pra completar à mão se precisar).
-// PDF de térmica com um recibo por página (cada página tem a largura do rolo).
-// Assim cada recibo sai como um trecho separado, como na impressão individual.
-async function gerarPdfRecibosTermicos(vendas, dataSelecionada, cadastros, formato, nomeArquivo) {
+// Térmica: um PDF por recibo, cada um na largura do rolo. Cada arquivo vira um
+// trabalho de impressão separado, então a térmica corta entre um recibo e outro.
+async function gerarPdfsRecibosTermicos(vendas, dataSelecionada, cadastros, formato) {
   const larguraPapel = formato === "80" ? 80 : 58;
   const margem = formato === "80" ? 3 : 2;
   const larguraMm = larguraPapel - margem * 2;
@@ -5726,9 +5732,9 @@ async function gerarPdfRecibosTermicos(vendas, dataSelecionada, cadastros, forma
   if (grupos.length === 0) throw new Error("sem recibos");
   const html2canvas = (await import("html2canvas")).default;
   const { jsPDF } = await import("jspdf");
-  let pdf = null;
-  for (const grupo of grupos) {
-    const { corpoRecibo } = montarCorpoReciboEntrega(grupo, dataSelecionada, cadastros, false);
+  const arquivos = [];
+  for (let i = 0; i < grupos.length; i++) {
+    const { corpoRecibo } = montarCorpoReciboEntrega(grupos[i], dataSelecionada, cadastros, false);
     const wrap = document.createElement("div");
     wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;color:#1C1B18;width:${larguraMm * 3.78}px;`;
     wrap.innerHTML = corpoRecibo;
@@ -5738,15 +5744,15 @@ async function gerarPdfRecibosTermicos(vendas, dataSelecionada, cadastros, forma
       const canvas = await html2canvas(alvo, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
       const imgData = canvas.toDataURL("image/jpeg", 0.92);
       const imgH = canvas.height * (larguraMm / canvas.width);
-      const altura = imgH + margem * 2;
-      if (!pdf) pdf = new jsPDF({ unit: "mm", format: [larguraPapel, altura] });
-      else pdf.addPage([larguraPapel, altura]);
+      const pdf = new jsPDF({ unit: "mm", format: [larguraPapel, imgH + margem * 2] });
       pdf.addImage(imgData, "JPEG", margem, margem, larguraMm, imgH);
+      const nome = `Recibo-${formato}mm-${String(i + 1).padStart(2, "0")}-${dataSelecionada}.pdf`;
+      arquivos.push(new File([pdf.output("blob")], nome, { type: "application/pdf" }));
     } finally {
       wrap.remove();
     }
   }
-  return new File([pdf.output("blob")], nomeArquivo, { type: "application/pdf" });
+  return arquivos;
 }
 
 // Botões Gerar PDF da lista de entregas do dia: folha A4 (todos juntos),
@@ -5764,8 +5770,8 @@ function MenuGerarPdfEntregasDia({ vendasDoDia, dataSelecionada, cadastros, chav
       try {
         const html = gerarPDFRecibosEntrega(vendasDoDia, dataSelecionada, cadastros, true);
         pronto.a4 = await gerarArquivoPdfDeHtml(html, `Recibos-Entrega-${dataSelecionada}.pdf`);
-        pronto.t80 = await gerarPdfRecibosTermicos(vendasDoDia, dataSelecionada, cadastros, "80", `Recibos-Entrega-80mm-${dataSelecionada}.pdf`);
-        pronto.t58 = await gerarPdfRecibosTermicos(vendasDoDia, dataSelecionada, cadastros, "58", `Recibos-Entrega-58mm-${dataSelecionada}.pdf`);
+        pronto.t80 = await gerarPdfsRecibosTermicos(vendasDoDia, dataSelecionada, cadastros, "80");
+        pronto.t58 = await gerarPdfsRecibosTermicos(vendasDoDia, dataSelecionada, cadastros, "58");
         if (!cancelado) {
           setArquivos(pronto);
           setStatus("");
