@@ -1,4 +1,5 @@
 import { getSupabaseAdmin, getSupabasePublico, normalizarCodigoAcesso, DIAS_TESTE_GRATIS } from "../../lib/supabaseAdmin";
+import { verificarMensalidade } from "../../lib/mensalidade";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -60,6 +61,18 @@ export default async function handler(req, res) {
         ok: false,
         erro: "Seu teste grátis de 30 dias expirou.",
         testeExpirado: true,
+        empresa: infoEmpresa,
+      });
+    }
+
+    // Empresa paga com mensalidade do mês anterior em aberto: mesma tela de bloqueio do teste vencido.
+    const mensalidade = await verificarMensalidade(empresa);
+    if (mensalidade.bloqueada) {
+      return res.status(403).json({
+        ok: false,
+        erro: `Mensalidade de ${mensalidade.mesReferencia} em aberto.`,
+        mensalidadeVencida: true,
+        mesReferencia: mensalidade.mesReferencia,
         empresa: infoEmpresa,
       });
     }

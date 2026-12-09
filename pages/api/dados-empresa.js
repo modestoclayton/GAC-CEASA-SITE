@@ -10,6 +10,8 @@ function getSupabaseComToken(token) {
   });
 }
 
+import { verificarMensalidade } from "../../lib/mensalidade";
+
 const DIAS_TESTE_GRATIS = 30;
 
 // Confirma que o token é válido, acha a empresa dona dele, e barra se o
@@ -37,6 +39,14 @@ async function resolverEmpresaAutenticada(token) {
     return {
       erro: "Seu teste grátis de 30 dias expirou. Entre em contato pra ativar o plano pago.",
       testeExpirado: true,
+    };
+  }
+
+  const mensalidade = await verificarMensalidade(empresa);
+  if (mensalidade.bloqueada) {
+    return {
+      erro: `Mensalidade de ${mensalidade.mesReferencia} em aberto. Pague via Pix para liberar o acesso.`,
+      mensalidadeVencida: true,
     };
   }
 
@@ -514,7 +524,13 @@ export default async function handler(req, res) {
 
   const resolvido = await resolverEmpresaAutenticada(token);
   if (resolvido.erro) {
-    return res.status(resolvido.testeExpirado ? 403 : 401).json({ ok: false, erro: resolvido.erro, testeExpirado: !!resolvido.testeExpirado });
+    const bloqueio = !!(resolvido.testeExpirado || resolvido.mensalidadeVencida);
+    return res.status(bloqueio ? 403 : 401).json({
+      ok: false,
+      erro: resolvido.erro,
+      testeExpirado: !!resolvido.testeExpirado,
+      mensalidadeVencida: !!resolvido.mensalidadeVencida,
+    });
   }
   const { supabase, empresa } = resolvido;
 

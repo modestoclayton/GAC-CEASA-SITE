@@ -1760,8 +1760,8 @@ function EmpresaLoginView({ onEntrar }) {
       });
       const j = await r.json();
       if (!j.ok) {
-        if (j.testeExpirado && j.empresa) {
-          setEmpresaExpirada(j.empresa);
+        if ((j.testeExpirado || j.mensalidadeVencida) && j.empresa) {
+          setEmpresaExpirada({ ...j.empresa, mensalidadeVencida: !!j.mensalidadeVencida, mesReferencia: j.mesReferencia || "" });
           setCarregando(false);
           return;
         }
@@ -1945,8 +1945,13 @@ function EmpresaLoginView({ onEntrar }) {
               GAC
             </div>
             <div className="text-white font-bold text-xl" style={{ fontFamily: displayFont }}>
-              Seu teste grátis acabou
+              {empresaExpirada.mensalidadeVencida ? "Mensalidade em aberto" : "Seu teste grátis acabou"}
             </div>
+            {empresaExpirada.mensalidadeVencida && empresaExpirada.mesReferencia && (
+              <div className="text-sm mt-1" style={{ color: "rgba(255,255,255,0.85)" }}>
+                A mensalidade de {empresaExpirada.mesReferencia} venceu dia 30 e não consta como paga.
+              </div>
+            )}
             <div className="text-sm mt-1" style={{ color: "rgba(255,255,255,0.7)" }}>
               {empresaExpirada.nomeEmpresa}
             </div>
@@ -2384,7 +2389,7 @@ export default function GacCeasaApp() {
           setTransacoes(tx);
           fotoSalvaRef.current = fotoTransacoes(json.transacoes || {});
           if (silencioso) setErroCarregamento(null); // uma atualização automática que deu certo já limpa um erro antigo
-        } else if (json.testeExpirado) {
+        } else if (json.testeExpirado || json.mensalidadeVencida) {
           setErroCarregamento(json.erro);
           sairDaEmpresa();
         } else if (res.status === 401) {
