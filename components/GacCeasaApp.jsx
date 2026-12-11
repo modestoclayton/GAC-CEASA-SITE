@@ -7715,10 +7715,11 @@ function montarCorpoPedidoTermico(itens, cliente, dataSelecionada, cadastros) {
 }
 
 async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel = 80) {
-  // Mesmo caminho do recibo individual (gerarArquivoPdfRecibo), que já sai no tamanho certo:
-  // wrap fixo fora da tela, sem sobrescrever largura/altura na captura.
-  const larguraPapel = papel;
-  const margem = papel === 58 ? 2 : 3;
+  // Mesmo caminho do recibo individual (gerarArquivoPdfRecibo): wrap fixo fora da tela,
+  // sem sobrescrever largura/altura na captura. papel: 80, 58 (térmicas) ou "A4" (uma página por pedido).
+  const a4 = papel === "A4";
+  const larguraPapel = a4 ? 210 : papel;
+  const margem = a4 ? 10 : papel === 58 ? 2 : 3;
   const larguraMm = larguraPapel - margem * 2;
   const html2canvas = (await import("html2canvas")).default;
   const { jsPDF } = await import("jspdf");
@@ -7732,29 +7733,37 @@ async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel
       const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
       const imgData = canvas.toDataURL("image/jpeg", 0.92);
       const imgH = canvas.height * (larguraMm / canvas.width);
-      const altura = imgH + margem * 2;
-      if (!pdf) pdf = new jsPDF({ unit: "mm", format: [larguraPapel, altura] });
-      else pdf.addPage([larguraPapel, altura]);
-      pdf.addImage(imgData, "JPEG", margem, margem, larguraMm, imgH);
+      if (a4) {
+        if (!pdf) pdf = new jsPDF({ unit: "mm", format: "a4" });
+        else pdf.addPage("a4");
+        pdf.addImage(imgData, "JPEG", margem, margem, larguraMm, imgH);
+      } else {
+        const altura = imgH + margem * 2;
+        if (!pdf) pdf = new jsPDF({ unit: "mm", format: [larguraPapel, altura] });
+        else pdf.addPage([larguraPapel, altura]);
+        pdf.addImage(imgData, "JPEG", margem, margem, larguraMm, imgH);
+      }
     } finally {
       wrap.remove();
     }
   }
-  return new File([pdf.output("blob")], `Pedidos-${dataSelecionada}-${papel}mm.pdf`, { type: "application/pdf" });
+  const nome = a4 ? "A4" : `${papel}mm`;
+  return new File([pdf.output("blob")], `Pedidos-${dataSelecionada}-${nome}.pdf`, { type: "application/pdf" });
 }
 
 // Barra da seleção de pedidos do dia: contador, marcar/limpar e o botão de impressão.
 // O PDF é preparado enquanto a seleção muda, para a folha de compartilhar abrir direto no toque.
 function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelecionada, cadastros }) {
-  const [pdfs, setPdfs] = useState({ 80: null, 58: null });
+  const PAPEIS = ["A4", 80, 58];
+  const [pdfs, setPdfs] = useState({ A4: null, 80: null, 58: null });
   const chave = grupos.map((g) => `${g.cliente?.id}:${g.itens.length}`).join("|") + `|${dataSelecionada}`;
 
   useEffect(() => {
     let cancelado = false;
-    setPdfs({ 80: null, 58: null });
+    setPdfs({ A4: null, 80: null, 58: null });
     if (grupos.length === 0) return undefined;
     const timer = setTimeout(async () => {
-      for (const papel of [80, 58]) {
+      for (const papel of PAPEIS) {
         try {
           const arquivo = await gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel);
           if (!cancelado) setPdfs((atual) => ({ ...atual, [papel]: arquivo }));
@@ -7774,13 +7783,14 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
   const botao = (papel) => {
     const pdf = pdfs[papel];
     const pronto = n > 0 && pdf && pdf !== "erro";
+    const rotulo = papel === "A4" ? "Folha A4" : `${papel}mm`;
     const texto = n === 0
-      ? `Imprimir ${papel}mm`
+      ? rotulo
       : pdf === "erro"
-        ? `${papel}mm: não foi possível preparar`
+        ? `${rotulo}: não foi possível preparar`
         : !pdf
-          ? `Preparando ${papel}mm...`
-          : `🖨️ Imprimir ${papel}mm (${n})`;
+          ? `Preparando ${rotulo}...`
+          : `📄 ${rotulo} (${n})`;
     return (
       <button
         key={papel}
@@ -7804,8 +7814,7 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
         </span>
       </div>
       <div className="flex gap-2">
-        {botao(80)}
-        {botao(58)}
+        {PAPEIS.map((papel) => botao(papel))}
       </div>
     </div>
   );
