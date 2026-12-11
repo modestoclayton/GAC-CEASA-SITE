@@ -1110,7 +1110,8 @@ function ehPrimeiraVendaDoPedido(v, vendas) {
 }
 
 // Gera o PDF do recibo a partir da própria tela (A4 para pedido, A4 deitada na metade para vale).
-async function gerarArquivoPdfRecibo(area, formato, nomeArquivo) {
+// Captura o recibo como imagem (mesmo caminho para o pedido individual e para o lote).
+async function capturarRecibo(area, formato) {
   const alvo = area.querySelector(":scope > div") || area;
   const copia = alvo.cloneNode(true);
   copia.querySelectorAll(".no-print, button").forEach((e) => e.remove());
@@ -1126,33 +1127,36 @@ async function gerarArquivoPdfRecibo(area, formato, nomeArquivo) {
   document.body.appendChild(wrap);
   try {
     const html2canvas = (await import("html2canvas")).default;
-    const { jsPDF } = await import("jspdf");
     const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
     const imgData = canvas.toDataURL("image/jpeg", 0.92);
     const imgH = canvas.height * (larguraMm / canvas.width);
-    let pdf;
-    if (termica) {
-      // Térmica: a página tem a largura do rolo e a altura do próprio recibo (um só trecho contínuo)
-      pdf = new jsPDF({ unit: "mm", format: [larguraPapel, imgH + margemTermica * 2] });
-      pdf.addImage(imgData, "JPEG", margemTermica, margemTermica, larguraMm, imgH);
-      const blob = pdf.output("blob");
-      return new File([blob], nomeArquivo, { type: "application/pdf" });
-    }
-    pdf = new jsPDF({ orientation: metade ? "landscape" : "portrait", unit: "mm", format: "a4" });
-    const alturaUtil = metade ? 194 : 281;
-    let restante = imgH;
-    let deslocamento = 0;
-    while (restante > 0) {
-      pdf.addImage(imgData, "JPEG", 8, 8 - deslocamento, larguraMm, imgH);
-      restante -= alturaUtil;
-      deslocamento += alturaUtil;
-      if (restante > 0) pdf.addPage();
-    }
-    const blob = pdf.output("blob");
-    return new File([blob], nomeArquivo, { type: "application/pdf" });
+    return { imgData, imgH, larguraMm, larguraPapel, margemTermica, termica, metade };
   } finally {
     wrap.remove();
   }
+}
+
+async function gerarArquivoPdfRecibo(area, formato, nomeArquivo) {
+  const { imgData, imgH, larguraMm, larguraPapel, margemTermica, termica, metade } = await capturarRecibo(area, formato);
+  const { jsPDF } = await import("jspdf");
+  let pdf;
+  if (termica) {
+    // Térmica: a página tem a largura do rolo e a altura do próprio recibo (um só trecho contínuo)
+    pdf = new jsPDF({ unit: "mm", format: [larguraPapel, imgH + margemTermica * 2] });
+    pdf.addImage(imgData, "JPEG", margemTermica, margemTermica, larguraMm, imgH);
+    return new File([pdf.output("blob")], nomeArquivo, { type: "application/pdf" });
+  }
+  pdf = new jsPDF({ orientation: metade ? "landscape" : "portrait", unit: "mm", format: "a4" });
+  const alturaUtil = metade ? 194 : 281;
+  let restante = imgH;
+  let deslocamento = 0;
+  while (restante > 0) {
+    pdf.addImage(imgData, "JPEG", 8, 8 - deslocamento, larguraMm, imgH);
+    restante -= alturaUtil;
+    deslocamento += alturaUtil;
+    if (restante > 0) pdf.addPage();
+  }
+  return new File([pdf.output("blob")], nomeArquivo, { type: "application/pdf" });
 }
 
 // Botão Gerar PDF em lista: folha (A4 ou meia folha), térmica 80mm e térmica 58mm.
@@ -7714,46 +7718,50 @@ function montarCorpoPedidoTermico(itens, cliente, dataSelecionada, cadastros) {
   </div>`;
 }
 
-async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel = 80) {
-  // Mesmo caminho do recibo individual (gerarArquivoPdfRecibo): wrap fixo fora da tela,
-  // sem sobrescrever largura/altura na captura. papel: 80, 58 (térmicas) ou "A4" (uma página por pedido).
-  const a4 = papel === "A4";
-  const larguraPapel = a4 ? 210 : papel;
-  const margem = a4 ? 10 : papel === 58 ? 2 : 3;
-  const larguraMm = larguraPapel - margem * 2;
-  const html2canvas = (await import("html2canvas")).default;
+async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel = 80, transacoes) {
+  // Cada pedido é o mesmo recibo da tela (ReciboView), renderizado fora da tela e capturado
+  // pelo mesmo caminho do pedido individual. Assim o tamanho sai igual ao do botão de cada vale.
+  const { createRoot } = await import("react-dom/client");
+  const { flushSync } = await import("react-dom");
   const { jsPDF } = await import("jspdf");
+  const formato = papel === "A4" ? "A4" : String(papel);
   let pdf = null;
   for (const g of grupos) {
-    const wrap = document.createElement("div");
-    wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;color:#1C1B18;width:${larguraMm * 3.78}px;`;
-    wrap.innerHTML = montarCorpoPedidoTermico(g.itens, g.cliente, dataSelecionada, cadastros);
-    document.body.appendChild(wrap);
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff;";
+    document.body.appendChild(host);
+    const root = createRoot(host);
     try {
-      const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
-      const imgData = canvas.toDataURL("image/jpeg", 0.92);
-      const imgH = canvas.height * (larguraMm / canvas.width);
-      if (a4) {
+      flushSync(() => {
+        root.render(
+          <ReciboView tipo="venda" item={g.itens[0]} cadastros={cadastros} transacoes={transacoes} onFechar={() => {}} />
+        );
+      });
+      await new Promise((r) => setTimeout(r, 250));
+      const area = host.querySelector(".recibo-imprimir") || host;
+      const cap = await capturarRecibo(area, formato);
+      if (papel === "A4") {
         if (!pdf) pdf = new jsPDF({ unit: "mm", format: "a4" });
         else pdf.addPage("a4");
-        pdf.addImage(imgData, "JPEG", margem, margem, larguraMm, imgH);
+        pdf.addImage(cap.imgData, "JPEG", 8, 8, cap.larguraMm, cap.imgH);
       } else {
-        const altura = imgH + margem * 2;
-        if (!pdf) pdf = new jsPDF({ unit: "mm", format: [larguraPapel, altura] });
-        else pdf.addPage([larguraPapel, altura]);
-        pdf.addImage(imgData, "JPEG", margem, margem, larguraMm, imgH);
+        const altura = cap.imgH + cap.margemTermica * 2;
+        if (!pdf) pdf = new jsPDF({ unit: "mm", format: [cap.larguraPapel, altura] });
+        else pdf.addPage([cap.larguraPapel, altura]);
+        pdf.addImage(cap.imgData, "JPEG", cap.margemTermica, cap.margemTermica, cap.larguraMm, cap.imgH);
       }
     } finally {
-      wrap.remove();
+      root.unmount();
+      host.remove();
     }
   }
-  const nome = a4 ? "A4" : `${papel}mm`;
+  const nome = papel === "A4" ? "A4" : `${papel}mm`;
   return new File([pdf.output("blob")], `Pedidos-${dataSelecionada}-${nome}.pdf`, { type: "application/pdf" });
 }
 
 // Barra da seleção de pedidos do dia: contador, marcar/limpar e o botão de impressão.
 // O PDF é preparado enquanto a seleção muda, para a folha de compartilhar abrir direto no toque.
-function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelecionada, cadastros }) {
+function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelecionada, cadastros, transacoes }) {
   const PAPEIS = ["A4", 80, 58];
   const [pdfs, setPdfs] = useState({ A4: null, 80: null, 58: null });
   const chave = grupos.map((g) => `${g.cliente?.id}:${g.itens.length}`).join("|") + `|${dataSelecionada}`;
@@ -7765,7 +7773,7 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
     const timer = setTimeout(async () => {
       for (const papel of PAPEIS) {
         try {
-          const arquivo = await gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel);
+          const arquivo = await gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel, transacoes);
           if (!cancelado) setPdfs((atual) => ({ ...atual, [papel]: arquivo }));
         } catch (e) {
           if (!cancelado) setPdfs((atual) => ({ ...atual, [papel]: "erro" }));
@@ -8310,6 +8318,7 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
                 }))}
               dataSelecionada={dataFiltro}
               cadastros={cadastros}
+              transacoes={transacoes}
             />
             </div>
             {canceladasDia.length > 0 && (
