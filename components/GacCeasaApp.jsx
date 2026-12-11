@@ -7723,11 +7723,25 @@ async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros) {
   let pdf = null;
   for (const g of grupos) {
     const wrap = document.createElement("div");
-    wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;width:${larguraMm * 3.78}px;`;
+    // Dentro do fluxo da página (não fora da tela), e com a altura inteira do pedido,
+    // para o html2canvas não cortar o total de pedidos longos.
+    wrap.style.cssText = `position:absolute;left:0;top:0;z-index:-1;pointer-events:none;background:#fff;width:${larguraMm * 3.78}px;`;
     wrap.innerHTML = montarCorpoPedidoTermico(g.itens, g.cliente, dataSelecionada, cadastros);
     document.body.appendChild(wrap);
     try {
-      const canvas = await html2canvas(wrap.firstElementChild, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+      const alturaTotal = wrap.scrollHeight;
+      const larguraTotal = wrap.scrollWidth;
+      const canvas = await html2canvas(wrap, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        width: larguraTotal,
+        height: alturaTotal,
+        windowWidth: larguraTotal,
+        windowHeight: alturaTotal,
+        scrollX: 0,
+        scrollY: 0,
+      });
       const imgData = canvas.toDataURL("image/jpeg", 0.92);
       const imgH = canvas.height * (larguraMm / canvas.width);
       const altura = imgH + margem * 2;
