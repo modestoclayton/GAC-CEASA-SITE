@@ -7788,9 +7788,9 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
   ];
 
   return (
-    <div className="mb-3">
+    <div>
       <div className="flex justify-between items-center mb-2 text-xs font-bold">
-        <span style={{ color: C.inkSoft }}>{n} selecionado(s)</span>
+        <span style={{ color: C.inkSoft }}>🖨️ Imprimir pedidos do dia · {n} marcado(s)</span>
         <span className="flex gap-3">
           <button onClick={() => setMarcados(cidsDia)} style={{ color: C.green700 }}>Marcar todos</button>
           <button onClick={() => setMarcados([])} style={{ color: C.inkSoft }}>Limpar</button>
@@ -8255,19 +8255,6 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
 
         return (
           <>
-            <BarraPedidosSelecao
-              cidsDia={clientesDia}
-              marcados={pedidosMarcados}
-              setMarcados={setPedidosMarcados}
-              grupos={clientesDia
-                .filter((cid) => pedidosMarcados.includes(cid))
-                .map((cid) => ({
-                  cliente: cadastros.clientes.find((c) => c.id === cid),
-                  itens: ativasDia.filter((v) => v.clienteId === cid),
-                }))}
-              dataSelecionada={dataFiltro}
-              cadastros={cadastros}
-            />
             <div className="flex flex-col gap-2">
               {clientesDia.map((cid) => {
                 const itens = ativasDia.filter((v) => v.clienteId === cid);
@@ -8309,6 +8296,21 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
                   </Card>
                 );
               })}
+            </div>
+            <div className="mt-3 p-3 rounded-xl" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+              <BarraPedidosSelecao
+              cidsDia={clientesDia}
+              marcados={pedidosMarcados}
+              setMarcados={setPedidosMarcados}
+              grupos={clientesDia
+                .filter((cid) => pedidosMarcados.includes(cid))
+                .map((cid) => ({
+                  cliente: cadastros.clientes.find((c) => c.id === cid),
+                  itens: ativasDia.filter((v) => v.clienteId === cid),
+                }))}
+              dataSelecionada={dataFiltro}
+              cadastros={cadastros}
+            />
             </div>
             {canceladasDia.length > 0 && (
               <details className="mt-3">
