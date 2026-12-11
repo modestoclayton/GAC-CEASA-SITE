@@ -7714,11 +7714,11 @@ function montarCorpoPedidoTermico(itens, cliente, dataSelecionada, cadastros) {
   </div>`;
 }
 
-async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros) {
+async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel = 80) {
   // Mesmo caminho do recibo individual (gerarArquivoPdfRecibo), que já sai no tamanho certo:
   // wrap fixo fora da tela, sem sobrescrever largura/altura na captura.
-  const larguraPapel = 80;
-  const margem = 3;
+  const larguraPapel = papel;
+  const margem = papel === 58 ? 2 : 3;
   const larguraMm = larguraPapel - margem * 2;
   const html2canvas = (await import("html2canvas")).default;
   const { jsPDF } = await import("jspdf");
@@ -7740,25 +7740,27 @@ async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros) {
       wrap.remove();
     }
   }
-  return new File([pdf.output("blob")], `Pedidos-${dataSelecionada}-80mm.pdf`, { type: "application/pdf" });
+  return new File([pdf.output("blob")], `Pedidos-${dataSelecionada}-${papel}mm.pdf`, { type: "application/pdf" });
 }
 
 // Barra da seleção de pedidos do dia: contador, marcar/limpar e o botão de impressão.
 // O PDF é preparado enquanto a seleção muda, para a folha de compartilhar abrir direto no toque.
 function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelecionada, cadastros }) {
-  const [pdf, setPdf] = useState(null);
+  const [pdfs, setPdfs] = useState({ 80: null, 58: null });
   const chave = grupos.map((g) => `${g.cliente?.id}:${g.itens.length}`).join("|") + `|${dataSelecionada}`;
 
   useEffect(() => {
     let cancelado = false;
-    setPdf(null);
+    setPdfs({ 80: null, 58: null });
     if (grupos.length === 0) return undefined;
     const timer = setTimeout(async () => {
-      try {
-        const arquivo = await gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros);
-        if (!cancelado) setPdf(arquivo);
-      } catch (e) {
-        if (!cancelado) setPdf("erro");
+      for (const papel of [80, 58]) {
+        try {
+          const arquivo = await gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros, papel);
+          if (!cancelado) setPdfs((atual) => ({ ...atual, [papel]: arquivo }));
+        } catch (e) {
+          if (!cancelado) setPdfs((atual) => ({ ...atual, [papel]: "erro" }));
+        }
       }
     }, 300);
     return () => {
@@ -7769,14 +7771,28 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
   }, [chave]);
 
   const n = marcados.filter((id) => cidsDia.includes(id)).length;
-  const pronto = n > 0 && pdf && pdf !== "erro";
-  const texto = n === 0
-    ? "Marque os pedidos para imprimir"
-    : pdf === "erro"
-      ? "Não foi possível preparar os pedidos"
-      : !pdf
-        ? "Preparando pedidos..."
-        : `🖨️ Imprimir pedidos do dia (${n})`;
+  const botao = (papel) => {
+    const pdf = pdfs[papel];
+    const pronto = n > 0 && pdf && pdf !== "erro";
+    const texto = n === 0
+      ? `Imprimir ${papel}mm`
+      : pdf === "erro"
+        ? `${papel}mm: não foi possível preparar`
+        : !pdf
+          ? `Preparando ${papel}mm...`
+          : `🖨️ Imprimir ${papel}mm (${n})`;
+    return (
+      <button
+        key={papel}
+        disabled={!pronto}
+        onClick={() => compartilharArquivoPdf(pdf)}
+        className="flex-1 px-3 py-3 rounded-xl font-bold text-sm text-white"
+        style={{ background: C.green700, opacity: pronto ? 1 : 0.6 }}
+      >
+        {texto}
+      </button>
+    );
+  };
 
   return (
     <div className="mb-3">
@@ -7787,14 +7803,10 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
           <button onClick={() => setMarcados([])} style={{ color: C.inkSoft }}>Limpar</button>
         </span>
       </div>
-      <button
-        disabled={!pronto}
-        onClick={() => compartilharArquivoPdf(pdf)}
-        className="w-full px-4 py-3 rounded-xl font-bold text-sm text-white"
-        style={{ background: C.green700, opacity: pronto ? 1 : 0.6 }}
-      >
-        {texto}
-      </button>
+      <div className="flex gap-2">
+        {botao(80)}
+        {botao(58)}
+      </div>
     </div>
   );
 }
