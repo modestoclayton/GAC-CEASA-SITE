@@ -7726,18 +7726,20 @@ async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros) {
     // Dentro do fluxo da página (não fora da tela), e com a altura inteira do pedido,
     // para o html2canvas não cortar o total de pedidos longos.
     wrap.style.cssText = `position:absolute;left:0;top:0;z-index:-1;pointer-events:none;background:#fff;width:${larguraMm * 3.78}px;`;
-    wrap.innerHTML = montarCorpoPedidoTermico(g.itens, g.cliente, dataSelecionada, cadastros);
+    wrap.innerHTML = montarCorpoPedidoTermico(g.itens, g.cliente, dataSelecionada, cadastros).replace('<div style="font-family:Arial,sans-serif;color:#1C1B18;padding:4px;background:#fff">', '<div style="font-family:Arial,sans-serif;color:#1C1B18;padding:4px;background:#fff;box-sizing:border-box;width:100%">');
     document.body.appendChild(wrap);
     try {
       const alturaTotal = wrap.scrollHeight;
       const larguraTotal = wrap.scrollWidth;
+      // Folga de 24px à direita: o html2canvas não corta a borda direita do pedido.
+      const folgaPx = 24;
       const canvas = await html2canvas(wrap, {
         scale: 2,
         backgroundColor: "#ffffff",
         useCORS: true,
-        width: larguraTotal,
+        width: larguraTotal + folgaPx,
         height: alturaTotal,
-        windowWidth: larguraTotal,
+        windowWidth: larguraTotal + folgaPx,
         windowHeight: alturaTotal,
         scrollX: 0,
         scrollY: 0,
