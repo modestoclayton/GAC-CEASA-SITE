@@ -7686,8 +7686,121 @@ function FormCompra({ cadastros, transacoes, transacoesTodas, persistCadastros, 
   );
 }
 
+// Pedido de venda para térmica: uma página por pedido, na largura do rolo (80mm).
+// Cada pedido é um cliente no dia com todos os seus itens e preços.
+function montarCorpoPedidoTermico(itens, cliente, dataSelecionada, cadastros) {
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const subtotal = itens.reduce((s, v) => s + Number(v.valorFinal ?? v.valorTotal), 0);
+  const desconto = cliente?.temDescontoFundoRural ? subtotal * 0.0163 : 0;
+  const total = subtotal - desconto;
+  const linhas = itens
+    .map((v) => {
+      const un = unidadeDoProduto(v.produto, cadastros.produtos);
+      const cx = un !== "CX" && Number(v.quantidadeCaixas) > 0 ? ` (${v.quantidadeCaixas} CX)` : "";
+      return `<tr><td style="padding:3px 0;font-size:12px;vertical-align:top"><b>${esc(v.produto)}</b><br/>${esc(v.quantidade)} ${esc(un)}${cx} x ${esc(fmtMoney(v.precoUnit))}</td><td style="text-align:right;font-size:12px;vertical-align:top;white-space:nowrap"><b>${esc(fmtMoney(v.valorFinal ?? v.valorTotal))}</b></td></tr>`;
+    })
+    .join("");
+  return `<div style="font-family:Arial,sans-serif;color:#1C1B18;padding:4px;background:#fff">
+    <div style="font-size:10px;letter-spacing:1px;color:#6E6650;font-weight:bold">${esc(cadastros.nomeEmpresa || "GAC CEASA Manager")}</div>
+    <div style="font-size:18px;font-weight:bold;color:#1F4A30">Pedido de Venda</div>
+    <div style="font-size:11px;color:#6E6650;margin-bottom:6px">Data da venda: <b>${esc(fmtDate(dataSelecionada))}</b></div>
+    <div style="font-size:11px;color:#6E6650">Cliente</div>
+    <div style="font-size:14px;font-weight:bold;margin-bottom:6px">${esc(cliente?.nome || "—")}</div>
+    <table style="width:100%;border-collapse:collapse;border-top:1px solid #1F4A30">${linhas}</table>
+    <div style="border-top:1px solid #1F4A30;margin-top:6px;padding-top:4px;font-size:12px">
+      ${desconto > 0 ? `<div style="display:flex;justify-content:space-between"><span>Desconto fundo rural (1,63%)</span><span>-${esc(fmtMoney(desconto))}</span></div>` : ""}
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:bold;color:#1F4A30"><span>Total</span><span>${esc(fmtMoney(total))}</span></div>
+    </div>
+  </div>`;
+}
+
+async function gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros) {
+  const larguraPapel = 80;
+  const margem = 3;
+  const larguraMm = larguraPapel - margem * 2;
+  const html2canvas = (await import("html2canvas")).default;
+  const { jsPDF } = await import("jspdf");
+  let pdf = null;
+  for (const g of grupos) {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;width:${larguraMm * 3.78}px;`;
+    wrap.innerHTML = montarCorpoPedidoTermico(g.itens, g.cliente, dataSelecionada, cadastros);
+    document.body.appendChild(wrap);
+    try {
+      const canvas = await html2canvas(wrap.firstElementChild, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+      const imgData = canvas.toDataURL("image/jpeg", 0.92);
+      const imgH = canvas.height * (larguraMm / canvas.width);
+      const altura = imgH + margem * 2;
+      if (!pdf) pdf = new jsPDF({ unit: "mm", format: [larguraPapel, altura] });
+      else pdf.addPage([larguraPapel, altura]);
+      pdf.addImage(imgData, "JPEG", margem, margem, larguraMm, imgH);
+    } finally {
+      wrap.remove();
+    }
+  }
+  return new File([pdf.output("blob")], `Pedidos-${dataSelecionada}-80mm.pdf`, { type: "application/pdf" });
+}
+
+// Barra da seleção de pedidos do dia: contador, marcar/limpar e o botão de impressão.
+// O PDF é preparado enquanto a seleção muda, para a folha de compartilhar abrir direto no toque.
+function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelecionada, cadastros }) {
+  const [pdf, setPdf] = useState(null);
+  const chave = grupos.map((g) => `${g.cliente?.id}:${g.itens.length}`).join("|") + `|${dataSelecionada}`;
+
+  useEffect(() => {
+    let cancelado = false;
+    setPdf(null);
+    if (grupos.length === 0) return undefined;
+    const timer = setTimeout(async () => {
+      try {
+        const arquivo = await gerarPdfPedidosTermicos(grupos, dataSelecionada, cadastros);
+        if (!cancelado) setPdf(arquivo);
+      } catch (e) {
+        if (!cancelado) setPdf("erro");
+      }
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+
+  const n = marcados.filter((id) => cidsDia.includes(id)).length;
+  const pronto = n > 0 && pdf && pdf !== "erro";
+  const texto = n === 0
+    ? "Marque os pedidos para imprimir"
+    : pdf === "erro"
+      ? "Não foi possível preparar os pedidos"
+      : !pdf
+        ? "Preparando pedidos..."
+        : `🖨️ Imprimir pedidos do dia (${n})`;
+
+  return (
+    <div className="mb-3">
+      <div className="flex justify-between items-center mb-2 text-xs font-bold">
+        <span style={{ color: C.inkSoft }}>{n} selecionado(s)</span>
+        <span className="flex gap-3">
+          <button onClick={() => setMarcados(cidsDia)} style={{ color: C.green700 }}>Marcar todos</button>
+          <button onClick={() => setMarcados([])} style={{ color: C.inkSoft }}>Limpar</button>
+        </span>
+      </div>
+      <button
+        disabled={!pronto}
+        onClick={() => compartilharArquivoPdf(pdf)}
+        className="w-full px-4 py-3 rounded-xl font-bold text-sm text-white"
+        style={{ background: C.green700, opacity: pronto ? 1 : 0.6 }}
+      >
+        {texto}
+      </button>
+    </div>
+  );
+}
+
 function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, persistTabelaCadastro, persistTransacoes, persistTabelaTransacao, persistVariasTabelasTransacao, showToast, setRecibo }) {
   const [view, setView] = useState("registrar");
+  // Pedidos do dia marcados para impressão (ids dos clientes; um pedido = cliente no dia).
+  const [pedidosMarcados, setPedidosMarcados] = useState([]);
   const [clienteId, setClienteId] = useState(cadastros.clientes[0]?.id || "");
   const [produto, setProduto] = useState(cadastros.produtos[0]?.nome || "");
   const [quantidade, setQuantidade] = useState("");
@@ -8122,6 +8235,19 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
 
         return (
           <>
+            <BarraPedidosSelecao
+              cidsDia={clientesDia}
+              marcados={pedidosMarcados}
+              setMarcados={setPedidosMarcados}
+              grupos={clientesDia
+                .filter((cid) => pedidosMarcados.includes(cid))
+                .map((cid) => ({
+                  cliente: cadastros.clientes.find((c) => c.id === cid),
+                  itens: ativasDia.filter((v) => v.clienteId === cid),
+                }))}
+              dataSelecionada={dataFiltro}
+              cadastros={cadastros}
+            />
             <div className="flex flex-col gap-2">
               {clientesDia.map((cid) => {
                 const itens = ativasDia.filter((v) => v.clienteId === cid);
@@ -8130,7 +8256,17 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
                 return (
                   <Card key={cid} style={{ background: C.cardAlt }}>
                     <div className="flex justify-between items-center mb-2">
-                      <div className="font-bold text-sm">
+                      <button
+                        onClick={() =>
+                          setPedidosMarcados((p) => (p.includes(cid) ? p.filter((x) => x !== cid) : [...p, cid]))
+                        }
+                        className="text-lg mr-2"
+                        aria-label="Selecionar pedido"
+                        style={{ color: C.green700 }}
+                      >
+                        {pedidosMarcados.includes(cid) ? "☑" : "☐"}
+                      </button>
+                      <div className="font-bold text-sm flex-1">
                         {cliente?.nome || "—"}{" "}
                         <span className="text-xs font-normal" style={{ color: C.inkSoft }}>
                           · {itens.length} {itens.length === 1 ? "produto" : "produtos"}
