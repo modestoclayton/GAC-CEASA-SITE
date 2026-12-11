@@ -7780,29 +7780,12 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
   }, [chave]);
 
   const n = marcados.filter((id) => cidsDia.includes(id)).length;
-  const botao = (papel) => {
-    const pdf = pdfs[papel];
-    const pronto = n > 0 && pdf && pdf !== "erro";
-    const rotulo = papel === "A4" ? "Folha A4" : `${papel}mm`;
-    const texto = n === 0
-      ? rotulo
-      : pdf === "erro"
-        ? `${rotulo}: não foi possível preparar`
-        : !pdf
-          ? `Preparando ${rotulo}...`
-          : `📄 ${rotulo} (${n})`;
-    return (
-      <button
-        key={papel}
-        disabled={!pronto}
-        onClick={() => compartilharArquivoPdf(pdf)}
-        className="flex-1 px-3 py-3 rounded-xl font-bold text-sm text-white"
-        style={{ background: C.green700, opacity: pronto ? 1 : 0.6 }}
-      >
-        {texto}
-      </button>
-    );
-  };
+  // Mesmos rótulos e estilo do botão de PDF das entregas do dia.
+  const opcoes = [
+    { papel: "A4", label: "📄 PDF folha A4" },
+    { papel: 80, label: "📄 PDF 80mm" },
+    { papel: 58, label: "📄 PDF 58mm" },
+  ];
 
   return (
     <div className="mb-3">
@@ -7813,8 +7796,22 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
           <button onClick={() => setMarcados([])} style={{ color: C.inkSoft }}>Limpar</button>
         </span>
       </div>
-      <div className="flex gap-2">
-        {PAPEIS.map((papel) => botao(papel))}
+      <div className="grid grid-cols-3 gap-2">
+        {opcoes.map((o) => {
+          const pdf = pdfs[o.papel];
+          const pronto = n > 0 && pdf && pdf !== "erro";
+          return (
+            <button
+              key={o.papel}
+              disabled={!pronto}
+              onClick={() => pronto && compartilharArquivoPdf(pdf)}
+              className="px-2 py-3 rounded-xl font-bold text-xs text-white"
+              style={{ background: C.green700, opacity: pronto ? 1 : 0.6 }}
+            >
+              {o.label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
