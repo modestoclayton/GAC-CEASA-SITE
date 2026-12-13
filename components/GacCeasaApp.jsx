@@ -936,7 +936,7 @@ function imprimirReciboComPapel(tamanho) {
 }
 
 function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
-  const cliente = cadastros.clientes.find((c) => c.id === item.clienteId);
+  const cliente = item.avista ? { nome: item.nomeAvulso } : cadastros.clientes.find((c) => c.id === item.clienteId);
   const grupoPapel = agruparEntregasPapel(transacoes?.vendas || []).find((g) => g.some((v) => v.id === item.id)) || [item];
   const unidade = unidadeDoProduto(item.produto, cadastros.produtos);
   const entrega = item.entrega || {};
@@ -4148,16 +4148,14 @@ function RegistrarTab({ tipoInicial = null, cadastros, transacoes, transacoesTod
             corB={C.green900}
             onClick={() => setTipo("venda")}
           />
-          <div className="col-span-2">
-            <BlocoGrandeMovimento
-              label="Venda à vista"
-              sub="Sem cadastro: digite o nome para o vale, já sai paga"
-              icon={ArrowUpCircle}
-              corA={C.amber500}
-              corB={C.amber600}
-              onClick={() => setTipo("avista")}
-            />
-          </div>
+          <BlocoGrandeMovimento
+            label="Venda à vista"
+            sub="Sem cadastro: digite o nome para o vale"
+            icon={ArrowUpCircle}
+            corA={C.amber500}
+            corB={C.amber600}
+            onClick={() => setTipo("avista")}
+          />
         </div>
         <div className="grid grid-cols-2 gap-2">
           {TIPOS_SECUNDARIOS.map((t) => {
@@ -5672,7 +5670,7 @@ function gerarPDFValesPorEmpresa(compras, dataSelecionada, cadastros) {
 // do dia numa aba só.
 function montarCorpoReciboEntrega(grupo, dataSelecionada, cadastros, quebraPagina) {
   const venda = grupo[0];
-  const cliente = cadastros.clientes.find((c) => c.id === venda.clienteId);
+  const cliente = venda.avista ? { nome: venda.nomeAvulso } : cadastros.clientes.find((c) => c.id === venda.clienteId);
   const entrega = venda.entrega || {};
   const linhasProdutos = [...grupo]
     .sort((a, b) => a.produto.localeCompare(b.produto, "pt-BR"))
