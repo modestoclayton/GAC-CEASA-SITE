@@ -5433,7 +5433,7 @@ function valorUnitarioDebito(d) {
   return qtd > 0 ? (Number(d.valor) || 0) / qtd : 0;
 }
 
-function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = [], retornarHtml = false) {
+function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = [], retornarHtml = false, perdasPeriodo = []) {
   const pagosValidos = pagos
     .filter((p) => !p.estornado)
     .sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
@@ -5497,6 +5497,24 @@ function gerarPDFPendencias(titulo, debitos, nomeEmpresa, pagos = [], retornarHt
           </table>`
     }
     ${secaoPagos}
+    ${
+      perdasPeriodo.length === 0
+        ? ""
+        : `<div style="margin-top:24px;font-size:15px;font-weight:bold;color:#C0392B;border-bottom:2px solid #C0392B;padding-bottom:4px;">Perdas descontadas no período</div>
+           <table style="margin-top:8px;">
+             <thead><tr><th>Data</th><th>Produto</th><th style="text-align:right;">Caixas descontadas</th><th style="text-align:right;">Valor descontado</th></tr></thead>
+             <tbody>${perdasPeriodo
+               .map(
+                 (p) => `<tr>
+                   <td style="padding:6px;border-bottom:1px solid #D8CBA0;">${fmtDate(p.data)}${p.motivo ? " · " + p.motivo : ""}</td>
+                   <td style="padding:6px;border-bottom:1px solid #D8CBA0;">${p.produto || "—"}</td>
+                   <td style="padding:6px;border-bottom:1px solid #D8CBA0;text-align:right;color:#C0392B;">-${Number(p.quantidade) || 0} CX</td>
+                   <td style="padding:6px;border-bottom:1px solid #D8CBA0;text-align:right;color:#C0392B;">-${fmtMoney(Number(p.valorPerdido) || 0)}</td>
+                 </tr>`
+               )
+               .join("")}</tbody>
+           </table>`
+    }
     </body></html>`;
   if (retornarHtml) return html;
   abrirImpressao(html, `Pendencias-${slugify(titulo)}-${todayISO()}.html`);
@@ -12043,7 +12061,7 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
       <FiltroPeriodoContas periodo={periodo} onMudar={setPeriodo} />
       <BotaoGerarPdfHtml
         gerarHtml={() =>
-          gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo, true)
+          gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo, true, perdasPeriodo)
         }
         nomeArquivo={`Pendencias-Produtor-${slugify(nome)}-${todayISO()}.pdf`}
         chave={`pend-prod|${nome}|${periodo.de}|${periodo.ate}|${pendentes.length}`}
@@ -12051,7 +12069,7 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
       />
       <button
         onClick={() =>
-          gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo)
+          gerarPDFPendencias(`Produtor ${nome || ""} (${fmtDate(periodo.de)} a ${fmtDate(periodo.ate)})`.trim(), pendentes, undefined, pagosPeriodo, false, perdasPeriodo)
         }
         className="w-full rounded-lg py-2 text-xs font-bold mb-2"
         style={{ background: C.cardAlt, color: C.ink }}
