@@ -8013,6 +8013,7 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
       return;
     }
     setItensLote([]);
+    if (avista) setNomeAvista("");
     setQuantidade("");
     setQuantidadeCaixas("");
     setPrecoUnit("");
