@@ -1268,13 +1268,13 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
   const isVenda = tipo === "venda";
   const [menuImprimir, setMenuImprimir] = useState(false);
   const pessoaRecibo = isVenda
-    ? cadastros.clientes.find((c) => c.id === item.clienteId)?.nome
+    ? (item.avista ? item.nomeAvulso : cadastros.clientes.find((c) => c.id === item.clienteId)?.nome)
     : cadastros.produtores.find((p) => p.id === item.produtorId)?.nome;
 
   // Para vendas: agrupa TODAS as vendas do mesmo cliente
   // Para compras: agrupa TODAS as compras do mesmo clienteDestino
   const parte = isVenda
-    ? cadastros.clientes.find((c) => c.id === item.clienteId)
+    ? (item.avista ? { nome: item.nomeAvulso } : cadastros.clientes.find((c) => c.id === item.clienteId))
     : cadastros.produtores.find((p) => p.id === item.produtorId);
 
   const clienteDestino = !isVenda && item.clienteDestino
