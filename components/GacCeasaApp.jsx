@@ -8089,8 +8089,12 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
       <button
         type="button"
         onClick={() => setAvista((v) => !v)}
-        className="w-full mb-2 px-3 py-2 rounded-xl text-xs font-bold"
-        style={{ background: avista ? C.amber500 : C.cardAlt, color: avista ? "#1C1B18" : C.ink }}
+        className="w-full mb-2 px-3 py-3 rounded-xl text-sm font-bold"
+        style={{
+          background: avista ? C.amber500 : C.amberSoft,
+          color: avista ? "#1C1B18" : C.amber500,
+          border: `2px solid ${C.amber500}`,
+        }}
       >
         {avista ? "🧾 Venda à vista (sem cadastro) — toque para voltar ao cliente" : "🧾 Venda à vista (sem cadastro)"}
       </button>
