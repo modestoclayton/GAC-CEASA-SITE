@@ -3879,6 +3879,14 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
             <div className="font-bold text-sm">+ Compra</div>
             <div className="text-xs opacity-80">lança compra nova</div>
           </button>
+          <button
+            onClick={() => irParaRegistrar && irParaRegistrar("avista")}
+            className="flex-1 py-3 px-3 text-left"
+            style={{ background: C.amber500, color: "#1C1B18", borderTop: "1px solid rgba(0,0,0,0.15)" }}
+          >
+            <div className="font-bold text-sm">🧾 + Venda à vista</div>
+            <div className="text-xs opacity-80">venda sem cadastro, já paga</div>
+          </button>
         </div>
       </div>
 
@@ -4117,7 +4125,8 @@ function BlocoGrandeMovimento({ label, sub, icon: Icon, corA, corB, onClick }) {
 }
 
 function RegistrarTab({ tipoInicial = null, cadastros, transacoes, transacoesTodas, persistCadastros, persistTabelaCadastro, persistTransacoes, persistTabelaTransacao, persistVariasTabelasTransacao, showToast, setRecibo }) {
-  const [tipo, setTipo] = useState(tipoInicial); // null = menu inicial; "venda" / "compra" = abre o formulário direto
+  const avistaInicial = tipoInicial === "avista";
+  const [tipo, setTipo] = useState(avistaInicial ? "venda" : tipoInicial); // null = menu inicial; "venda" / "compra" = abre o formulário direto
 
   if (!tipo) {
     return (
@@ -4199,6 +4208,7 @@ function RegistrarTab({ tipoInicial = null, cadastros, transacoes, transacoesTod
       )}
       {tipo === "venda" && (
         <FormVenda
+          avistaInicial={avistaInicial}
           cadastros={cadastros}
           transacoes={transacoes}
           transacoesTodas={transacoesTodas}
@@ -7838,7 +7848,7 @@ function BarraPedidosSelecao({ cidsDia, marcados, setMarcados, grupos, dataSelec
   );
 }
 
-function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, persistTabelaCadastro, persistTransacoes, persistTabelaTransacao, persistVariasTabelasTransacao, showToast, setRecibo }) {
+function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTodas, persistCadastros, persistTabelaCadastro, persistTransacoes, persistTabelaTransacao, persistVariasTabelasTransacao, showToast, setRecibo }) {
   const [view, setView] = useState("registrar");
   // Pedidos do dia marcados para impressão (ids dos clientes; um pedido = cliente no dia).
   const [pedidosMarcados, setPedidosMarcados] = useState([]);
@@ -7849,7 +7859,7 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
   const [quantidadeCaixas, setQuantidadeCaixas] = useState("");
   const [status, setStatus] = useState("Pendente");
   // Venda à vista: sem cliente cadastrado; o nome fica só na venda (para o vale e a reimpressão).
-  const [avista, setAvista] = useState(false);
+  const [avista, setAvista] = useState(!!avistaInicial);
   const [nomeAvista, setNomeAvista] = useState("");
   // Produtos já adicionados ao lote desta venda (cada um vira uma venda).
   const [itensLote, setItensLote] = useState([]);
