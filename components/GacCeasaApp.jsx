@@ -8872,6 +8872,8 @@ function FormPagamento({ cadastros, transacoes, persistTransacoes, showToast }) 
 /* ---------------------------------------------------------------------- */
 function EntregasTab({ cadastros, transacoes, persistTransacoes, showToast, soMeuNome, setRecibo }) {
   const clienteNome = (id) => cadastros.clientes.find((c) => c.id === id)?.nome || "—";
+  // Venda à vista não tem cadastro: o nome é o que foi digitado na hora
+  const nomeDaVenda = (v) => (v.avista ? v.nomeAvulso || "—" : clienteNome(v.clienteId));
   const [editandoId, setEditandoId] = useState(null);
   const [entreguesAberto, setEntreguesAberto] = useState(false); // cascata: fechada por padrão
 
@@ -8923,7 +8925,7 @@ function EntregasTab({ cadastros, transacoes, persistTransacoes, showToast, soMe
     return (
       <Card key={v.id} className="flex items-start justify-between gap-3">
         <div className="flex-1">
-          <div className="font-bold text-sm">{clienteNome(v.clienteId)}</div>
+          <div className="font-bold text-sm">{nomeDaVenda(v)}</div>
           <div className="text-xs" style={{ color: C.inkSoft }}>
             {v.produto} · {(() => {
               const unidadeV = unidadeDoProduto(v.produto, cadastros.produtos);
@@ -9031,7 +9033,7 @@ function EntregasTab({ cadastros, transacoes, persistTransacoes, showToast, soMe
               ) : (
                 <Card key={v.id} className="flex items-center justify-between">
                   <div>
-                    <div className="font-bold text-sm">{clienteNome(v.clienteId)}</div>
+                    <div className="font-bold text-sm">{nomeDaVenda(v)}</div>
                     <div className="text-xs" style={{ color: C.inkSoft }}>
                       {v.produto} · {(() => {
                         const unidadeV = unidadeDoProduto(v.produto, cadastros.produtos);
