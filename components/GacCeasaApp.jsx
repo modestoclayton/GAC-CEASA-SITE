@@ -8154,17 +8154,7 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
   return (
     <>
       <Card>
-        {view === "registrar" ? (
-          <div className="flex justify-end mb-2">
-            <button
-              onClick={() => setView("relatorio")}
-              className="text-xs font-bold flex items-center gap-1"
-              style={{ color: C.inkSoft }}
-            >
-              🧾 Relatório do Dia
-            </button>
-          </div>
-        ) : (
+        {view !== "registrar" && (
           <button
             onClick={() => setView("registrar")}
             className="flex items-center gap-1 text-sm font-bold mb-3"
@@ -8177,6 +8167,16 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
 
         {view === "registrar" && (
           <>
+      {view === "registrar" && (
+        <button
+          type="button"
+          onClick={() => setView("relatorio")}
+          className="w-full mb-2 px-3 py-3 rounded-xl text-sm font-bold"
+          style={{ background: C.cardAlt, color: C.ink, border: `2px solid ${C.line}` }}
+        >
+          🧾 Relatório do dia
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setAvista((v) => !v)}
