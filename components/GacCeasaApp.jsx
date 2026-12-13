@@ -3862,10 +3862,10 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
           icon={TrendingDown}
         />
         {/* Atalhos para lançar uma venda ou compra nova, direto no formulário em Registrar */}
-        <div className="rounded-xl overflow-hidden flex flex-col" style={{ border: `1px solid ${C.line}` }}>
+        <div className="flex flex-col gap-2">
           <button
             onClick={() => irParaRegistrar && irParaRegistrar("venda")}
-            className="flex-1 py-3 px-3 text-left"
+            className="py-3 px-3 text-left rounded-xl"
             style={{ background: C.blue600, color: "#fff" }}
           >
             <div className="font-bold text-sm">+ Venda</div>
@@ -3873,16 +3873,16 @@ function DashboardTab({ dashboard, estoquePorProduto, contaClientes, contaProdut
           </button>
           <button
             onClick={() => irParaRegistrar && irParaRegistrar("compra")}
-            className="flex-1 py-3 px-3 text-left"
-            style={{ background: C.green700, color: "#fff", borderTop: "1px solid rgba(255,255,255,0.25)" }}
+            className="py-3 px-3 text-left rounded-xl"
+            style={{ background: C.green700, color: "#fff" }}
           >
             <div className="font-bold text-sm">+ Compra</div>
             <div className="text-xs opacity-80">lança compra nova</div>
           </button>
           <button
             onClick={() => irParaRegistrar && irParaRegistrar("avista")}
-            className="flex-1 py-3 px-3 text-left"
-            style={{ background: C.amber500, color: "#1C1B18", borderTop: "1px solid rgba(0,0,0,0.15)" }}
+            className="py-3 px-3 text-left rounded-xl"
+            style={{ background: C.amber500, color: "#1C1B18" }}
           >
             <div className="font-bold text-sm">🧾 + Venda à vista</div>
             <div className="text-xs opacity-80">venda sem cadastro, já paga</div>
