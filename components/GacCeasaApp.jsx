@@ -7993,15 +7993,24 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
             vendaId: nova.id,
           }))
         : [];
+    // Não deixa o botão preso em "Salvando…": se o servidor não responder em 15s, avisa e libera.
+    const limite = new Promise((_, rejeita) => setTimeout(() => rejeita(new Error("tempo esgotado")), 15000));
     try {
-      await persistTransacoes({
-        ...transacoes,
-        vendas: [...novas, ...transacoes.vendas],
-        recebimentos: [...recebimentosAutomaticos, ...transacoes.recebimentos],
-      });
+      await Promise.race([
+        persistTransacoes({
+          ...transacoes,
+          vendas: [...novas, ...transacoes.vendas],
+          recebimentos: [...recebimentosAutomaticos, ...transacoes.recebimentos],
+        }),
+        limite,
+      ]);
     } catch (erroSalvar) {
       setSalvando(false);
-      showToast("Não foi possível salvar a venda. Tente de novo.");
+      showToast(
+        erroSalvar?.message === "tempo esgotado"
+          ? "O servidor demorou para confirmar. Veja se a venda aparece na lista do dia antes de lançar de novo."
+          : "Não foi possível salvar a venda. Tente de novo."
+      );
       return;
     }
     setItensLote([]);
