@@ -4148,6 +4148,16 @@ function RegistrarTab({ tipoInicial = null, cadastros, transacoes, transacoesTod
             corB={C.green900}
             onClick={() => setTipo("venda")}
           />
+          <div className="col-span-2">
+            <BlocoGrandeMovimento
+              label="Venda à vista"
+              sub="Sem cadastro: digite o nome para o vale, já sai paga"
+              icon={ArrowUpCircle}
+              corA={C.amber500}
+              corB={C.amber600}
+              onClick={() => setTipo("avista")}
+            />
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {TIPOS_SECUNDARIOS.map((t) => {
@@ -4174,6 +4184,7 @@ function RegistrarTab({ tipoInicial = null, cadastros, transacoes, transacoesTod
   const tituloTela = {
     compra: "Compras",
     venda: "Vendas",
+    avista: "Venda à vista",
     entregas: "Entregas",
     recebimento: "Recebi de Cliente",
     pagamento: "Paguei Produtor",
@@ -4206,9 +4217,9 @@ function RegistrarTab({ tipoInicial = null, cadastros, transacoes, transacoesTod
           setRecibo={setRecibo}
         />
       )}
-      {tipo === "venda" && (
+      {(tipo === "venda" || tipo === "avista") && (
         <FormVenda
-          avistaInicial={avistaInicial}
+          avistaInicial={avistaInicial || tipo === "avista"}
           cadastros={cadastros}
           transacoes={transacoes}
           transacoesTodas={transacoesTodas}
