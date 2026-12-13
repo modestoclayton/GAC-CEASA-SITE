@@ -4703,8 +4703,16 @@ function agruparComprasPorClienteEDia(compras, anoMes, cadastros) {
   return { porCliente, ultimoDia };
 }
 
-function gerarPDFRelatorioMensalCompras(compras, anoMes, cadastros, retornarHtml = false) {
+function gerarPDFRelatorioMensalCompras(compras, anoMes, cadastros, retornarHtml = false, perdas = []) {
   const { porCliente } = agruparComprasPorClienteEDia(compras, anoMes, cadastros);
+  // Perdas descontadas do produtor nas compras deste mês, agrupadas pelo cliente da compra
+  const compraPorId = new Map((compras || []).map((c) => [c.id, c]));
+  const perdasPorCliente = {};
+  (perdas || []).forEach((p) => {
+    const c = p.compraId ? compraPorId.get(p.compraId) : null;
+    if (!c || c.clienteDestino === "ESTOQUE" || !(c.data || "").startsWith(anoMes)) return;
+    (perdasPorCliente[c.clienteDestino] = perdasPorCliente[c.clienteDestino] || []).push(p);
+  });
   const clientesOrdenados = Object.keys(porCliente).sort((a, b) => {
     const nomeA = cadastros.clientes.find((c) => c.id === a)?.nome || a;
     const nomeB = cadastros.clientes.find((c) => c.id === b)?.nome || b;
@@ -4736,7 +4744,18 @@ function gerarPDFRelatorioMensalCompras(compras, anoMes, cadastros, retornarHtml
       totalCliente += cx;
       pagina += `<tr><td>${fmtDate(dia)}</td><td style="text-align:right">${cx.toFixed(1).replace(/\.0$/, "")} CX</td></tr>`;
     });
-    pagina += `</table><div class="total-cliente">Total do mês — ${cliente?.nome || clienteId}: ${totalCliente.toFixed(1).replace(/\.0$/, "")} CX</div></div>`;
+    pagina += `</table><div class="total-cliente">Total do mês — ${cliente?.nome || clienteId}: ${totalCliente.toFixed(1).replace(/\.0$/, "")} CX</div>`;
+    const perdasCli = perdasPorCliente[clienteId] || [];
+    if (perdasCli.length) {
+      const totalPerdaCli = perdasCli.reduce((s, p) => s + (Number(p.quantidade) || 0), 0);
+      pagina += `<table><tr><th>Perda descontada do produtor</th><th>Produto</th><th style="text-align:right">Caixas</th></tr>`;
+      perdasCli.forEach((p) => {
+        const qtd = (Number(p.quantidade) || 0).toFixed(1).replace(/\.0$/, "");
+        pagina += `<tr><td>${fmtDate(p.data)}${p.motivo ? " · " + p.motivo : ""}</td><td>${p.produto || ""}</td><td style="text-align:right;color:#C0392B">-${qtd} CX</td></tr>`;
+      });
+      pagina += `</table><div class="total-cliente">Líquido do mês — ${cliente?.nome || clienteId}: ${(totalCliente - totalPerdaCli).toFixed(1).replace(/\.0$/, "")} CX (perdas: -${totalPerdaCli.toFixed(1).replace(/\.0$/, "")} CX)</div>`;
+    }
+    pagina += `</div>`;
     paginas += pagina;
   });
 
@@ -4814,12 +4833,12 @@ function RelatorioMensalComprasTab({ cadastros, transacoes }) {
           })}
 
           <BotaoGerarPdfHtml
-            gerarHtml={() => gerarPDFRelatorioMensalCompras(transacoes.compras, mesSelecionado, cadastros, true)}
+            gerarHtml={() => gerarPDFRelatorioMensalCompras(transacoes.compras, mesSelecionado, cadastros, true, transacoes.perdas)}
             nomeArquivo={`Relatorio-Mensal-Compras-${mesSelecionado}.pdf`}
             chave={`mensal|${mesSelecionado}|${transacoes.compras.length}`}
           />
           <button
-            onClick={() => gerarPDFRelatorioMensalCompras(transacoes.compras, mesSelecionado, cadastros)}
+            onClick={() => gerarPDFRelatorioMensalCompras(transacoes.compras, mesSelecionado, cadastros, false, transacoes.perdas)}
             className="w-full px-4 py-3 rounded-lg font-bold text-sm mt-2"
             style={{ background: C.amber500, color: C.ink }}
           >
@@ -11960,12 +11979,13 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
     .filter((c) => c.produtorId === produtorId)
     .map((c) => ({ ...c, valor: c.valorFinal ?? c.valorTotal }));
   const pagamentosProdutor = transacoes.pagamentos.filter((p) => p.produtorId === produtorId);
+  const perdasProdutor = (transacoes.perdas || []).filter((p) => p.produtorId === produtorId);
   // Pagamentos ligados a um fechamento de comissão não podem ser estornados aqui
   const linkadosComissao = new Set(
     (transacoes.comissoesFechadas || []).map((f) => f.pagamentoId).filter(Boolean)
   );
 
-  if (comprasProdutor.length === 0 && pagamentosProdutor.length === 0) {
+  if (comprasProdutor.length === 0 && pagamentosProdutor.length === 0 && perdasProdutor.length === 0) {
     return (
       <p className="text-xs mt-2 pt-2 border-t" style={{ color: C.inkSoft, borderColor: C.line }}>
         Sem lançamentos.
@@ -11995,6 +12015,9 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
   const totalPendente = pendentes.reduce((s, d) => s + d.saldoAberto, 0);
   const pagosPeriodo = pagamentosProdutor.filter((p) => dentroDoPeriodo(p.data, periodo));
   const totalPago = pagosPeriodo.filter((p) => !p.estornado).reduce((s, p) => s + (Number(p.valor) || 0), 0);
+  const perdasPeriodo = perdasProdutor.filter((p) => dentroDoPeriodo(p.data, periodo));
+  const totalPerdasPeriodo = perdasPeriodo.reduce((s, p) => s + (Number(p.valorPerdido) || 0), 0);
+  const totalPerdasTodas = perdasProdutor.reduce((s, p) => s + (Number(p.valorPerdido) || 0), 0);
 
   return (
     // Os cliques dentro do extrato não devem chegar ao card, que abre/fecha
@@ -12021,12 +12044,29 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
       <div className="text-xs font-bold mb-1" style={{ color: C.amber500 }}>
         Pendente: {fmtMoney(totalPendente)}
       </div>
+      {totalPerdasTodas > 0 && (
+        <div className="text-xs font-bold mb-1" style={{ color: "#C0392B" }}>
+          Perdas descontadas (desde o início): -{fmtMoney(totalPerdasTodas)} · Pendente líquido: {fmtMoney(totalPendente - totalPerdasTodas)}
+        </div>
+      )}
       {pendentes.length === 0 && (
         <p className="text-xs mb-2" style={{ color: C.inkSoft }}>Nada pendente neste período.</p>
       )}
       {pendentes.map((d) => (
         <LinhaDebito key={d.id} d={d} rotuloTipo="Compra" tipoRecibo="compra" setRecibo={setRecibo} />
       ))}
+      {perdasPeriodo.length > 0 && (
+        <div className="mt-3">
+          <div className="text-xs font-bold mb-1" style={{ color: "#C0392B" }}>
+            Perdas descontadas no período: -{fmtMoney(totalPerdasPeriodo)}
+          </div>
+          {perdasPeriodo.map((p) => (
+            <div key={p.id} className="text-xs mb-1" style={{ color: C.inkSoft }}>
+              {fmtDate(p.data)} · {p.produto} · {Number(p.quantidade)} CX{p.motivo ? ` · ${p.motivo}` : ""} · -{fmtMoney(Number(p.valorPerdido) || 0)}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="text-xs font-bold mt-3 mb-1" style={{ color: C.green700 }}>
         Pago no período: {fmtMoney(totalPago)}
       </div>
