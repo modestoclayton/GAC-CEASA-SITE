@@ -7173,9 +7173,6 @@ function FormCompra({ cadastros, transacoes, transacoesTodas, persistCadastros, 
       return;
     }
     setSalvando(true);
-    const statusFinal = avista ? "Pago" : status;
-    const clienteFinal = avista ? null : clienteId;
-    const nomeFinal = avista ? nomeAvista.trim() : null;
     const novas = lista.map((l) => {
       const v = valoresDaLinhaCompra(l);
       return {
@@ -7199,7 +7196,6 @@ function FormCompra({ cadastros, transacoes, transacoesTodas, persistCadastros, 
     });
     await persistTransacoes({ ...transacoes, compras: [...novas, ...transacoes.compras] });
     setItensLote([]);
-    if (avista) setNomeAvista("");
     setQuantidade("");
     setQuantidadeCaixas("");
     setValorUnit("");
@@ -7959,6 +7955,9 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
       return;
     }
     setSalvando(true);
+    const statusFinal = avista ? "Pago" : status;
+    const clienteFinal = avista ? null : clienteId;
+    const nomeFinal = avista ? nomeAvista.trim() : null;
     const novas = lista.map((l) => {
       const v = valoresDaLinhaVenda(l);
       return {
