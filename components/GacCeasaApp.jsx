@@ -8249,6 +8249,11 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
       </>
 )}
 
+      {avista && !nomeAvista.trim() && (
+        <p className="text-xs font-bold text-center" style={{ color: C.amber500 }}>
+          Digite o nome para o vale para liberar o botão de registrar.
+        </p>
+      )}
       <PrimaryButton
         onClick={salvar}
         icon={ArrowUpCircle}
