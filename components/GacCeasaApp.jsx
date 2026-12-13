@@ -7983,11 +7983,17 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
             vendaId: nova.id,
           }))
         : [];
-    await persistTransacoes({
-      ...transacoes,
-      vendas: [...novas, ...transacoes.vendas],
-      recebimentos: [...recebimentosAutomaticos, ...transacoes.recebimentos],
-    });
+    try {
+      await persistTransacoes({
+        ...transacoes,
+        vendas: [...novas, ...transacoes.vendas],
+        recebimentos: [...recebimentosAutomaticos, ...transacoes.recebimentos],
+      });
+    } catch (erroSalvar) {
+      setSalvando(false);
+      showToast("Não foi possível salvar a venda. Tente de novo.");
+      return;
+    }
     setItensLote([]);
     setQuantidade("");
     setQuantidadeCaixas("");
@@ -8199,6 +8205,8 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
         </div>
       </div>
 
+{!avista && (
+      <>
       <button
         onClick={() => setMostrarMaisOpcoes((v) => !v)}
         className="w-full flex items-center justify-between px-1 py-2 mb-2"
@@ -8219,6 +8227,8 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
           </Select>
         </Field>
       )}
+      </>
+)}
 
       <PrimaryButton
         onClick={salvar}
