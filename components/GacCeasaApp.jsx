@@ -1315,7 +1315,14 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
     }
   }
 
-  const totalGeral = totalSubtotal - totalDesconto;
+  // Perdas descontadas do produtor nas compras deste vale (ficam no vale da data escolhida)
+  const idsComprasVale = new Set(itens.map((c) => c.id));
+  const perdasNoVale = !isVenda
+    ? (transacoes?.perdas || []).filter((p) => p.compraId && idsComprasVale.has(p.compraId))
+    : [];
+  const totalPerdasVale = perdasNoVale.reduce((s, p) => s + Number(p.valorPerdido || 0), 0);
+
+  const totalGeral = totalSubtotal - totalDesconto - totalPerdasVale;
   const totalCx = itens.reduce(
     (s, i) => s + caixasEquivalentes(i, cadastros.produtos),
     0
@@ -1516,6 +1523,16 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
                 </div>
               </>
             )}
+            {perdasNoVale.map((p) => (
+              <div key={p.id}>
+                <div className="text-xs uppercase font-bold mt-2 mb-1" style={{ color: "#C0392B" }}>
+                  Perda descontada: {Number(p.quantidade)} {p.produto} ({p.motivo || "perda"})
+                </div>
+                <div className="text-lg" style={{ fontFamily: "monospace", color: "#C0392B" }}>
+                  -{fmtMoney(Number(p.valorPerdido || 0))}
+                </div>
+              </div>
+            ))}
             <div className="text-xs uppercase font-bold mt-3 mb-1 pt-2 border-t" style={{ color: "#6E6650", borderColor: "#D8CBA0" }}>
               Total {isVenda ? "do Pedido" : "do Vale"}
             </div>
@@ -2794,10 +2811,13 @@ export default function GacCeasaApp() {
       const credito = pagamentosValidos(transacoes.pagamentos)
         .filter((p) => p.produtorId === pr.id)
         .reduce((s, p) => s + Number(p.valor), 0);
-      const saldo = debito - credito;
+      const descontoPerdas = (transacoes.perdas || [])
+        .filter((p) => p.produtorId === pr.id)
+        .reduce((s, p) => s + Number(p.valorPerdido || 0), 0);
+      const saldo = debito - descontoPerdas - credito;
       return { ...pr, saldo, pendente: saldo > 0 };
     });
-  }, [cadastros.produtores, transacoes.compras, transacoes.pagamentos]);
+  }, [cadastros.produtores, transacoes.compras, transacoes.pagamentos, transacoes.perdas]);
 
   const comissoesProdutores = useMemo(
     () => calcularComissoesProdutores(transacoes, cadastros),
@@ -10148,6 +10168,8 @@ function PerdasTab({ cadastros, transacoes, persistTransacoes, showToast }) {
   const [quantidade, setQuantidade] = useState("");
   const [motivo, setMotivo] = useState(MOTIVOS_PERDA[0]);
   const [salvando, setSalvando] = useState(false);
+  const [produtorId, setProdutorId] = useState("");
+  const [compraId, setCompraId] = useState("");
 
   const perdas = transacoes.perdas || [];
   const hoje = todayISO();
@@ -10157,7 +10179,25 @@ function PerdasTab({ cadastros, transacoes, persistTransacoes, showToast }) {
 
   const custoDoProduto = (nome) =>
     cadastros.produtos.find((p) => p.nome === nome)?.custoMedio || 0;
-  const valorEstimado = (Number(quantidade) || 0) * custoDoProduto(produto);
+
+  // Compras do produtor escolhido, do mesmo produto, com caixas ainda não descontadas
+  const comprasDoProdutor = produtorId
+    ? (transacoes.compras || [])
+        .filter((c) => c.produtorId === produtorId && c.produto === produto && !c.cancelada)
+        .map((c) => {
+          const jaPerdido = perdas
+            .filter((p) => p.compraId === c.id)
+            .reduce((s, p) => s + Number(p.quantidade || 0), 0);
+          return { ...c, disponivel: Number(c.quantidade) - jaPerdido, precoUnit: Number(c.valorUnit) || 0 };
+        })
+        .filter((c) => c.disponivel > 0)
+        .sort((a, b) => String(b.data).localeCompare(String(a.data)))
+    : [];
+  const compraEscolhida = comprasDoProdutor.find((c) => c.id === compraId) || comprasDoProdutor[0] || null;
+
+  const valorEstimado = produtorId && compraEscolhida
+    ? (Number(quantidade) || 0) * compraEscolhida.precoUnit
+    : (Number(quantidade) || 0) * custoDoProduto(produto);
 
   const resumoPorProduto = useMemo(() => {
     const map = {};
@@ -10172,6 +10212,14 @@ function PerdasTab({ cadastros, transacoes, persistTransacoes, showToast }) {
   const salvar = async () => {
     if (salvando) return; // trava contra duplo clique enquanto ainda está salvando
     if (!produto || !quantidade) return;
+    if (produtorId && !compraEscolhida) {
+      showToast && showToast("Esse produtor não tem compra disponível deste produto");
+      return;
+    }
+    if (produtorId && Number(quantidade) > compraEscolhida.disponivel + 0.0001) {
+      showToast && showToast(`A compra escolhida só tem ${Number(compraEscolhida.disponivel.toFixed(3))} disponíveis`);
+      return;
+    }
     setSalvando(true);
     const nova = {
       id: uid(),
@@ -10180,6 +10228,9 @@ function PerdasTab({ cadastros, transacoes, persistTransacoes, showToast }) {
       quantidade: Number(quantidade),
       motivo,
       valorPerdido: valorEstimado,
+      produtorId: produtorId || null,
+      compraId: produtorId && compraEscolhida ? compraEscolhida.id : null,
+      precoCompra: produtorId && compraEscolhida ? compraEscolhida.precoUnit : 0,
     };
     await persistTransacoes({ ...transacoes, perdas: [nova, ...perdas] });
     setQuantidade("");
@@ -10220,6 +10271,29 @@ function PerdasTab({ cadastros, transacoes, persistTransacoes, showToast }) {
               ))}
             </Select>
           </Field>
+          <Field label="Descontar de qual produtor? (opcional)">
+            <Select value={produtorId} onChange={(e) => { setProdutorId(e.target.value); setCompraId(""); }}>
+              <option value="">— não descontar de ninguém —</option>
+              {[...cadastros.produtores].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR")).map((pr) => (
+                <option key={pr.id} value={pr.id}>{pr.nome}</option>
+              ))}
+            </Select>
+          </Field>
+          {produtorId && (
+            <Field label="Compra da qual sai a perda">
+              {comprasDoProdutor.length === 0 ? (
+                <div className="text-xs font-bold" style={{ color: C.rust }}>Esse produtor não tem compra disponível deste produto.</div>
+              ) : (
+                <Select value={compraEscolhida?.id || ""} onChange={(e) => setCompraId(e.target.value)}>
+                  {comprasDoProdutor.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {fmtDate(c.data)} · {Number(c.disponivel.toFixed(3))} disponíveis · {fmtMoney(c.precoUnit)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="Quantidade Perdida">
               <TextInput

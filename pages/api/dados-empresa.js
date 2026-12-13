@@ -246,6 +246,9 @@ function paraLinha(chaveJS, empresaId, r) {
       quantidade: r.quantidade || 0,
       motivo: r.motivo || "",
       valor_perdido: r.valorPerdido || 0,
+      produtor_id: r.produtorId || null,
+      compra_id: r.compraId || null,
+      preco_compra: r.precoCompra || 0,
     };
   }
   if (chaveJS === "diasFinalizados" || chaveJS === "diasFinalizadosVendas") {
@@ -452,6 +455,9 @@ function paraObjeto(chaveJS, linha) {
       quantidade: Number(linha.quantidade) || 0,
       motivo: linha.motivo,
       valorPerdido: Number(linha.valor_perdido) || 0,
+      produtorId: linha.produtor_id || null,
+      compraId: linha.compra_id || null,
+      precoCompra: Number(linha.preco_compra) || 0,
     };
   }
   if (chaveJS === "diasFinalizados" || chaveJS === "diasFinalizadosVendas") {
