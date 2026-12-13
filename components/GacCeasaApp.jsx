@@ -6558,6 +6558,7 @@ function PainelDespesas({ cadastros, transacoes, dataSelecionada, persistTabelaT
   const tipos = [...(cadastros.tiposDespesa || [])].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"));
   const [novoTipo, setNovoTipo] = useState("");
   const [tipoId, setTipoId] = useState("");
+  const [verTipos, setVerTipos] = useState(false); // lista de tipos cadastrados fica escondida por padrão
   const [valor, setValor] = useState("");
   const [obs, setObs] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -6623,6 +6624,16 @@ function PainelDespesas({ cadastros, transacoes, dataSelecionada, persistTabelaT
         </div>
       </Field>
       {tipos.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setVerTipos((v) => !v)}
+          className="text-xs font-bold mb-3"
+          style={{ color: C.inkSoft }}
+        >
+          {verTipos ? "▲ Ocultar tipos cadastrados" : `▼ Gerenciar tipos cadastrados (${tipos.length})`}
+        </button>
+      )}
+      {verTipos && tipos.length > 0 && (
         <div className="flex flex-col mb-4">
           {tipos.map((t) => (
             <div key={t.id} className="flex items-center justify-between py-2 border-b" style={{ borderColor: C.line }}>
