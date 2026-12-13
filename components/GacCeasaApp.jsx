@@ -11975,9 +11975,26 @@ function ExtratoCliente({ clienteId, nome, transacoes, setRecibo, persistTabelaT
 
 function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabelaTransacao, showToast }) {
   const [periodo, setPeriodo] = useState(periodoMesAtual);
+  // Perdas descontadas dessas compras: reduzem caixas e valor a pagar (já saem no vale e no PDF de pendências)
+  const perdasPorCompra = {};
+  (transacoes.perdas || [])
+    .filter((p) => p.produtorId === produtorId && p.compraId)
+    .forEach((p) => {
+      const acc = perdasPorCompra[p.compraId] || { qtd: 0, valor: 0 };
+      acc.qtd += Number(p.quantidade) || 0;
+      acc.valor += Number(p.valorPerdido) || 0;
+      perdasPorCompra[p.compraId] = acc;
+    });
   const comprasProdutor = transacoes.compras
     .filter((c) => c.produtorId === produtorId)
-    .map((c) => ({ ...c, valor: c.valorFinal ?? c.valorTotal }));
+    .map((c) => {
+      const perda = perdasPorCompra[c.id] || { qtd: 0, valor: 0 };
+      return {
+        ...c,
+        quantidade: (Number(c.quantidade) || 0) - perda.qtd,
+        valor: (c.valorFinal ?? c.valorTotal) - perda.valor,
+      };
+    });
   const pagamentosProdutor = transacoes.pagamentos.filter((p) => p.produtorId === produtorId);
   const perdasProdutor = (transacoes.perdas || []).filter((p) => p.produtorId === produtorId);
   // Pagamentos ligados a um fechamento de comissão não podem ser estornados aqui
@@ -12046,7 +12063,7 @@ function ExtratoProdutor({ produtorId, nome, transacoes, setRecibo, persistTabel
       </div>
       {totalPerdasTodas > 0 && (
         <div className="text-xs font-bold mb-1" style={{ color: "#C0392B" }}>
-          Perdas descontadas (desde o início): -{fmtMoney(totalPerdasTodas)} · Pendente líquido: {fmtMoney(totalPendente - totalPerdasTodas)}
+          Perdas já descontadas das compras (desde o início): -{fmtMoney(totalPerdasTodas)}
         </div>
       )}
       {pendentes.length === 0 && (
