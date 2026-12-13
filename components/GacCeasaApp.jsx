@@ -1106,7 +1106,9 @@ function ReciboEntregaView({ item, transacoes, cadastros, onFechar }) {
 // Só a primeira venda desse grupo mostra o botão de imprimir, pra não sair
 // um documento igual por produto.
 function ehPrimeiraVendaDoPedido(v, vendas) {
-  return (vendas || []).find((x) => !x.cancelada && x.clienteId === v.clienteId && x.data === v.data)?.id === v.id;
+  // Venda à vista: cada uma é um pedido próprio (com o próprio vale)
+  if (v.avista) return true;
+  return (vendas || []).find((x) => !x.cancelada && !x.avista && x.clienteId === v.clienteId && x.data === v.data)?.id === v.id;
 }
 
 // Gera o PDF do recibo a partir da própria tela (A4 para pedido, A4 deitada na metade para vale).
@@ -1283,7 +1285,7 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
   // Vale de compra = específico por Fornecedor + Cliente Destino + Data (um vale = um fornecedor, um dia)
   // Pedido de venda = específico por Cliente + Data
   const itens = isVenda
-    ? (transacoes?.vendas || []).filter(v => v.clienteId === item.clienteId && v.data === item.data && !v.cancelada)
+    ? (transacoes?.vendas || []).filter(v => item.avista ? v.id === item.id : (!v.avista && v.clienteId === item.clienteId && v.data === item.data && !v.cancelada))
     : (transacoes?.compras || []).filter(
         c => c.clienteDestino === item.clienteDestino && c.produtorId === item.produtorId && c.data === item.data && !c.cancelada
       );
@@ -5928,8 +5930,10 @@ function gerarPDFRecibosEntrega(vendas, dataSelecionada, cadastros, retornarHtml
 }
 /* GERADOR DE PDF - RELATÓRIO DE VENDAS DO DIA */
 function gerarPDFRelatorioVendas(vendas, dataSelecionada, cadastros, lucroDia, retornarHtml = false) {
+  // Vendas à vista não aparecem por cliente (não têm cadastro); entram só no resumo.
+  const avistasDia = vendas.filter(v => v.avista);
   const porCliente = {};
-  vendas.forEach(v => {
+  vendas.filter(v => !v.avista).forEach(v => {
     if (!porCliente[v.clienteId]) porCliente[v.clienteId] = [];
     porCliente[v.clienteId].push(v);
   });
@@ -5982,6 +5986,11 @@ function gerarPDFRelatorioVendas(vendas, dataSelecionada, cadastros, lucroDia, r
     });
     html += `</table><div class="total">Total: R$ ${total.toFixed(2)}</div>`;
   });
+
+  if (avistasDia.length > 0) {
+    const totalAvista = avistasDia.reduce((s, v) => s + Number(v.valorFinal || v.valorTotal), 0);
+    html += `<div class="cliente-title">🧾 Vendas à vista</div><div class="total">${avistasDia.length} venda(s) · Total: R$ ${totalAvista.toFixed(2)}</div>`;
+  }
 
   html += `<div class="total-geral">Total Geral do Dia: R$ ${totalValorGeral.toFixed(2)}</div>`;
   html += `</body></html>`;
@@ -7154,6 +7163,9 @@ function FormCompra({ cadastros, transacoes, transacoesTodas, persistCadastros, 
       return;
     }
     setSalvando(true);
+    const statusFinal = avista ? "Pago" : status;
+    const clienteFinal = avista ? null : clienteId;
+    const nomeFinal = avista ? nomeAvista.trim() : null;
     const novas = lista.map((l) => {
       const v = valoresDaLinhaCompra(l);
       return {
@@ -7177,6 +7189,7 @@ function FormCompra({ cadastros, transacoes, transacoesTodas, persistCadastros, 
     });
     await persistTransacoes({ ...transacoes, compras: [...novas, ...transacoes.compras] });
     setItensLote([]);
+    if (avista) setNomeAvista("");
     setQuantidade("");
     setQuantidadeCaixas("");
     setValorUnit("");
@@ -7835,6 +7848,9 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
   const [precoUnit, setPrecoUnit] = useState("");
   const [quantidadeCaixas, setQuantidadeCaixas] = useState("");
   const [status, setStatus] = useState("Pendente");
+  // Venda à vista: sem cliente cadastrado; o nome fica só na venda (para o vale e a reimpressão).
+  const [avista, setAvista] = useState(false);
+  const [nomeAvista, setNomeAvista] = useState("");
   // Produtos já adicionados ao lote desta venda (cada um vira uma venda).
   const [itensLote, setItensLote] = useState([]);
   // Uma entrega (caminhão) cobre todas as vendas do mesmo lote.
@@ -7917,7 +7933,10 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
 
   const salvar = async () => {
     if (salvando) return; // trava contra duplo clique enquanto ainda está salvando
-    if (!clienteId) return;
+    if (avista ? !nomeAvista.trim() : !clienteId) {
+      showToast(avista ? "Digite o nome para o vale da venda à vista" : "Escolha o cliente");
+      return;
+    }
     const lista = [...itensLote];
     if (atualVendaValida) {
       lista.push({ id: uid(), produto, quantidade: Number(quantidade), precoUnit: Number(precoUnit), quantidadeCaixas: Number(quantidadeCaixas) || 0 });
@@ -7935,7 +7954,9 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
       return {
         id: uid(),
         data: todayISO(),
-        clienteId,
+        clienteId: clienteFinal,
+        avista: !!avista,
+        nomeAvulso: nomeFinal,
         produto: l.produto,
         quantidade: l.quantidade,
         quantidadeCaixas: l.quantidadeCaixas,
@@ -7943,18 +7964,18 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
         valorTotal: v.total,
         desconto: v.desconto,
         valorFinal: v.valorFinal,
-        status,
+        status: statusFinal,
         entrega: null,
       };
     });
     // Se a venda já nasce marcada como "Pago", lança também um recebimento
     // para cada venda do lote, igual ao que já era feito para uma venda só.
     const recebimentosAutomaticos =
-      status === "Pago"
+      statusFinal === "Pago"
         ? novas.map((nova) => ({
             id: uid(),
             data: nova.data,
-            clienteId,
+            clienteId: clienteFinal,
             valor: nova.valorFinal,
             tipo: "pagamento",
             formaPagamento: null,
@@ -8065,6 +8086,19 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
 
         {view === "registrar" && (
           <>
+      <button
+        type="button"
+        onClick={() => setAvista((v) => !v)}
+        className="w-full mb-2 px-3 py-2 rounded-xl text-xs font-bold"
+        style={{ background: avista ? C.amber500 : C.cardAlt, color: avista ? "#1C1B18" : C.ink }}
+      >
+        {avista ? "🧾 Venda à vista (sem cadastro) — toque para voltar ao cliente" : "🧾 Venda à vista (sem cadastro)"}
+      </button>
+      {avista ? (
+        <Field label="Nome para o vale (só para entrega)">
+          <TextInput value={nomeAvista} onChange={(e) => setNomeAvista(e.target.value)} placeholder="Ex.: Mercado do João" />
+        </Field>
+      ) : (
       <Field label="Cliente">
         <Select value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
           {[...cadastros.clientes].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR")).map((c) => (
@@ -8075,6 +8109,7 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
         </Select>
         <QuickAddCliente onAdd={addCliente} />
       </Field>
+      )}
       {clienteSelecionado && temDescontoFundoRural && (
         <div className="mb-3 p-2 rounded-lg" style={{ background: "#FFEBEE" }}>
           <div className="text-xs font-bold" style={{ color: "#C62828" }}>
@@ -8185,7 +8220,7 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
         onClick={salvar}
         icon={ArrowUpCircle}
         tone="blue"
-        disabled={salvando || !clienteId}
+        disabled={salvando || (avista ? !nomeAvista.trim() : !clienteId)}
       >
         {salvando ? "Salvando…" : quantidadeLancar > 1 ? `Registrar ${quantidadeLancar} vendas` : "Registrar Venda"}
       </PrimaryButton>
@@ -8222,7 +8257,9 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
         }
         const ativasDia = doDia.filter((v) => !v.cancelada);
         const canceladasDia = doDia.filter((v) => v.cancelada);
-        const clientesDia = [...new Set(ativasDia.map((v) => v.clienteId))];
+        // Chave do cartão: cliente no dia; venda à vista é um cartão por venda.
+        const chaveDia = (v) => (v.avista ? "av:" + v.id : v.clienteId);
+        const clientesDia = [...new Set(ativasDia.map(chaveDia))];
 
         const renderItem = (v) => {
           if (editandoId === v.id) {
@@ -8265,8 +8302,8 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
           <>
             <div className="flex flex-col gap-2">
               {clientesDia.map((cid) => {
-                const itens = ativasDia.filter((v) => v.clienteId === cid);
-                const cliente = cadastros.clientes.find((c) => c.id === cid);
+                const itens = ativasDia.filter((v) => chaveDia(v) === cid);
+                const cliente = itens[0]?.avista ? { nome: itens[0].nomeAvulso } : cadastros.clientes.find((c) => c.id === cid);
                 const totalCliente = itens.reduce((soma, v) => soma + Number(v.valorFinal ?? v.valorTotal), 0);
                 return (
                   <Card key={cid} style={{ background: C.cardAlt }}>
@@ -8282,7 +8319,7 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
                         {pedidosMarcados.includes(cid) ? "☑" : "☐"}
                       </button>
                       <div className="font-bold text-sm flex-1">
-                        {cliente?.nome || "—"}{" "}
+                        {cliente?.nome || "—"}{itens[0]?.avista ? " · à vista" : ""}{" "}
                         <span className="text-xs font-normal" style={{ color: C.inkSoft }}>
                           · {itens.length} {itens.length === 1 ? "produto" : "produtos"}
                         </span>
@@ -8313,8 +8350,10 @@ function FormVenda({ cadastros, transacoes, transacoesTodas, persistCadastros, p
               grupos={clientesDia
                 .filter((cid) => pedidosMarcados.includes(cid))
                 .map((cid) => ({
-                  cliente: cadastros.clientes.find((c) => c.id === cid),
-                  itens: ativasDia.filter((v) => v.clienteId === cid),
+                  cliente: ativasDia.find((v) => chaveDia(v) === cid)?.avista
+                    ? { nome: ativasDia.find((v) => chaveDia(v) === cid).nomeAvulso }
+                    : cadastros.clientes.find((c) => c.id === cid),
+                  itens: ativasDia.filter((v) => chaveDia(v) === cid),
                 }))}
               dataSelecionada={dataFiltro}
               cadastros={cadastros}
