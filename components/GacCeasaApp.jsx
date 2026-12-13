@@ -6349,7 +6349,7 @@ function calcularLucroPeriodo(transacoes, cadastros, inicio, fim) {
   };
 }
 function gerarPDFRelatorioPeriodo(titulo, inicio, fim, res, vendas, cadastros, retornarHtml = false) {
-  const nomeCli = (id) => cadastros.clientes.find((c) => c.id === id)?.nome || "—";
+  const nomeCli = (id) => (!id || id === "null" ? "🧾 Vendas à vista" : cadastros.clientes.find((c) => c.id === id)?.nome || "—");
   const corL = (n) => (n >= 0 ? "#1E7A45" : "#C0392B");
   const totalCaixas = vendas.reduce((s, v) => s + caixasEquivalentes(v, cadastros.produtos), 0);
   let html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório de Vendas</title><style>body{font-family:Arial;margin:20px}table{width:100%;border-collapse:collapse;margin-bottom:18px}th{background:#1E4A30;color:white;padding:8px;text-align:left}td{padding:7px;border-bottom:1px solid #ddd}.resumo{background:#F0ECD8;padding:12px;border-radius:6px;margin-bottom:18px}h2{margin-top:24px}${BARRA_IMPRESSAO_CSS}</style></head><body>${BARRA_IMPRESSAO_HTML}<h1>🧾 RELATÓRIO DE VENDAS</h1><p><b>${titulo}</b></p>`;
@@ -6386,7 +6386,7 @@ function RelatorioPeriodo({ cadastros, transacoes, modo, dataRef, onMudarData, m
   const res = calcularLucroPeriodo(transacoes, cadastros, inicio, fim);
   const vendasPeriodo = (transacoes.vendas || []).filter((v) => v.data >= inicio && v.data <= fim);
   const totalCaixas = vendasPeriodo.reduce((s, v) => s + caixasEquivalentes(v, cadastros.produtos), 0);
-  const nomeCli = (id) => cadastros.clientes.find((c) => c.id === id)?.nome || "—";
+  const nomeCli = (id) => (!id || id === "null" ? "🧾 Vendas à vista" : cadastros.clientes.find((c) => c.id === id)?.nome || "—");
   const corL = (n) => (n >= 0 ? "#1E7A45" : C.rust);
 
   return (
