@@ -1124,7 +1124,10 @@ async function capturarRecibo(area, formato) {
   const margemTermica = termica ? (formato === "80" ? 3 : 2) : 0;
   const larguraMm = termica ? larguraPapel - margemTermica * 2 : metade ? 140 : 190;
   const wrap = document.createElement("div");
-  wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;color:#1C1B18;width:${larguraMm * 3.78}px;`;
+  // Térmica: o vale é montado numa largura de meia folha (140mm) e reduzido para o rolo.
+  // Montar direto na largura do rolo deixava o recibo muito alto (o texto quebra em muitas linhas).
+  const larguraLayoutMm = termica ? 140 : larguraMm;
+  wrap.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;color:#1C1B18;width:${larguraLayoutMm * 3.78}px;`;
   wrap.appendChild(copia);
   document.body.appendChild(wrap);
   try {
