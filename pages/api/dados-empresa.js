@@ -544,20 +544,37 @@ export default async function handler(req, res) {
   }
   const { supabase, empresa } = resolvido;
 
+  // O Supabase devolve no máximo 1.000 linhas por consulta. Lemos em páginas,
+  // senão empresas com muitos lançamentos perdem os mais recentes (os de hoje).
+  const lerTodas = async (tabelaDB) => {
+    const tamanho = 1000;
+    let linhas = [];
+    for (let inicio = 0; ; inicio += tamanho) {
+      const { data, error } = await supabase
+        .from(tabelaDB)
+        .select("*")
+        .eq("empresa_id", empresa.id)
+        .order("id", { ascending: true })
+        .range(inicio, inicio + tamanho - 1);
+      if (error) throw new Error(`leitura de "${tabelaDB}": ${error.message}`);
+      linhas = linhas.concat(data || []);
+      if (!data || data.length < tamanho) break;
+    }
+    return linhas;
+  };
+
   try {
     if (req.method === "GET") {
       const cadastros = {};
       for (const [chaveJS, tabelaDB] of Object.entries(TABELAS_CADASTROS)) {
-        const { data, error } = await supabase.from(tabelaDB).select("*").eq("empresa_id", empresa.id);
-        if (error) throw new Error(`leitura de "${tabelaDB}": ${error.message}`);
-        cadastros[chaveJS] = (data || []).map((linha) => paraObjeto(chaveJS, linha));
+        const linhas = await lerTodas(tabelaDB);
+        cadastros[chaveJS] = linhas.map((linha) => paraObjeto(chaveJS, linha));
       }
 
       const transacoes = {};
       for (const [chaveJS, tabelaDB] of Object.entries(TABELAS_TRANSACOES)) {
-        const { data, error } = await supabase.from(tabelaDB).select("*").eq("empresa_id", empresa.id);
-        if (error) throw new Error(`leitura de "${tabelaDB}": ${error.message}`);
-        transacoes[chaveJS] = (data || []).map((linha) => paraObjeto(chaveJS, linha));
+        const linhas = await lerTodas(tabelaDB);
+        transacoes[chaveJS] = linhas.map((linha) => paraObjeto(chaveJS, linha));
       }
 
       return res.status(200).json({ ok: true, cadastros, transacoes });
