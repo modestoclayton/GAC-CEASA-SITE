@@ -763,47 +763,47 @@ function SelectBusca({ itens, value, onChange, placeholder = "Digite a letra ou 
   const [termo, setTermo] = useState("");
   const sel = itens.find((i) => i.id === value);
   const t = termo.trim().toLowerCase();
-  // nomes que começam com o que foi digitado aparecem primeiro; depois os que contêm
-  const achados = t
-    ? itens
-        .filter((i) => (i.nome || "").toLowerCase().includes(t))
-        .sort((a, b) => {
-          const pa = (a.nome || "").toLowerCase().startsWith(t) ? 0 : 1;
-          const pb = (b.nome || "").toLowerCase().startsWith(t) ? 0 : 1;
-          return pa - pb || (a.nome || "").localeCompare(b.nome || "", "pt-BR");
-        })
-    : [];
+  // ao tocar, mostra todos; ao digitar, filtra (começados com o termo primeiro)
+  const achados = itens
+    .filter((i) => !t || (i.nome || "").toLowerCase().includes(t))
+    .sort((a, b) => {
+      if (!t) return (a.nome || "").localeCompare(b.nome || "", "pt-BR");
+      const pa = (a.nome || "").toLowerCase().startsWith(t) ? 0 : 1;
+      const pb = (b.nome || "").toLowerCase().startsWith(t) ? 0 : 1;
+      return pa - pb || (a.nome || "").localeCompare(b.nome || "", "pt-BR");
+    });
   const escolher = (id) => {
     onChange({ target: { value: id } });
     setTermo("");
     setAberto(false);
+    if (typeof document !== "undefined") document.activeElement?.blur?.();
   };
   return (
     <div className="flex flex-col gap-1" style={{ position: "relative" }}>
       <TextInput
-        value={aberto ? termo : (sel?.nome || "")}
-        placeholder={placeholder}
-        onFocus={(e) => { setAberto(true); setTermo(sel?.nome || ""); e.target.select(); }}
+        value={termo}
+        placeholder={sel?.nome ? `Atual: ${sel.nome}` : placeholder}
+        onFocus={() => { setAberto(true); setTermo(""); }}
         onBlur={() => { setAberto(false); setTermo(""); }}
-        onChange={(e) => setTermo(e.target.value)}
+        onChange={(e) => { setTermo(e.target.value); setAberto(true); }}
       />
-      {aberto && t && (
-        <div className="flex flex-col gap-1">
-          {achados.slice(0, 8).map((i) => (
+      {aberto && (
+        <div
+          className="flex flex-col gap-1"
+          style={{ maxHeight: 260, overflowY: "auto", WebkitOverflowScrolling: "touch" }}
+        >
+          {achados.map((i) => (
             <button
               key={i.id}
               type="button"
               onMouseDown={(e) => { e.preventDefault(); escolher(i.id); }}
               onTouchEnd={(e) => { e.preventDefault(); escolher(i.id); }}
               className="text-left px-3 py-2 rounded-lg text-sm font-bold"
-              style={{ background: C.cardAlt, color: C.ink, border: `1px solid ${C.line}` }}
+              style={{ background: i.id === value ? C.amberSoft || C.cardAlt : C.cardAlt, color: C.ink, border: `1px solid ${C.line}` }}
             >
               {i.nome}
             </button>
           ))}
-          {achados.length > 8 && (
-            <p className="text-xs" style={{ color: C.inkSoft }}>+{achados.length - 8} nomes — digite mais letras para reduzir.</p>
-          )}
           {achados.length === 0 && (
             <p className="text-xs" style={{ color: C.inkSoft }}>Nenhum nome com "{termo}".</p>
           )}
