@@ -758,43 +758,57 @@ function Select(props) {
 }
 
 // Campo de escolha com busca: digita parte do nome e a lista se filtra.
-function SelectBusca({ itens, value, onChange, placeholder = "Escolha…" }) {
+function SelectBusca({ itens, value, onChange, placeholder = "Digite a letra ou o nome…" }) {
+  const [aberto, setAberto] = useState(false);
   const [termo, setTermo] = useState("");
-  const t = termo.trim().toLowerCase();
-  const filtrados = t ? itens.filter((i) => (i.nome || "").toLowerCase().includes(t)) : itens;
-  // o que já estiver selecionado continua aparecendo, mesmo fora da busca
   const sel = itens.find((i) => i.id === value);
-  const lista = sel && !filtrados.some((i) => i.id === sel.id) ? [sel, ...filtrados] : filtrados;
+  const t = termo.trim().toLowerCase();
+  // nomes que começam com o que foi digitado aparecem primeiro; depois os que contêm
+  const achados = t
+    ? itens
+        .filter((i) => (i.nome || "").toLowerCase().includes(t))
+        .sort((a, b) => {
+          const pa = (a.nome || "").toLowerCase().startsWith(t) ? 0 : 1;
+          const pb = (b.nome || "").toLowerCase().startsWith(t) ? 0 : 1;
+          return pa - pb || (a.nome || "").localeCompare(b.nome || "", "pt-BR");
+        })
+    : [];
+  const escolher = (id) => {
+    onChange({ target: { value: id } });
+    setTermo("");
+    setAberto(false);
+  };
   return (
-    <div className="flex flex-col gap-2">
-      <TextInput value={termo} onChange={(e) => setTermo(e.target.value)} placeholder="🔍 Digite a primeira letra ou o nome…" />
-      {t && (
+    <div className="flex flex-col gap-1" style={{ position: "relative" }}>
+      <TextInput
+        value={aberto ? termo : (sel?.nome || "")}
+        placeholder={placeholder}
+        onFocus={(e) => { setAberto(true); setTermo(sel?.nome || ""); e.target.select(); }}
+        onBlur={() => { setAberto(false); setTermo(""); }}
+        onChange={(e) => setTermo(e.target.value)}
+      />
+      {aberto && t && (
         <div className="flex flex-col gap-1">
-          {filtrados.slice(0, 8).map((i) => (
+          {achados.slice(0, 8).map((i) => (
             <button
               key={i.id}
               type="button"
-              onClick={() => { onChange({ target: { value: i.id } }); setTermo(""); }}
+              onMouseDown={(e) => { e.preventDefault(); escolher(i.id); }}
+              onTouchEnd={(e) => { e.preventDefault(); escolher(i.id); }}
               className="text-left px-3 py-2 rounded-lg text-sm font-bold"
               style={{ background: C.cardAlt, color: C.ink, border: `1px solid ${C.line}` }}
             >
               {i.nome}
             </button>
           ))}
-          {filtrados.length > 8 && (
-            <p className="text-xs" style={{ color: C.inkSoft }}>+{filtrados.length - 8} nomes — digite mais letras para reduzir.</p>
+          {achados.length > 8 && (
+            <p className="text-xs" style={{ color: C.inkSoft }}>+{achados.length - 8} nomes — digite mais letras para reduzir.</p>
           )}
-          {filtrados.length === 0 && (
+          {achados.length === 0 && (
             <p className="text-xs" style={{ color: C.inkSoft }}>Nenhum nome com "{termo}".</p>
           )}
         </div>
       )}
-      <Select value={value} onChange={onChange}>
-        <option value="">{placeholder}</option>
-        {lista.map((i) => (
-          <option key={i.id} value={i.id}>{i.nome}</option>
-        ))}
-      </Select>
     </div>
   );
 }
