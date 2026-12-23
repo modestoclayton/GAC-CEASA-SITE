@@ -767,16 +767,34 @@ function SelectBusca({ itens, value, onChange, placeholder = "Escolha…" }) {
   const lista = sel && !filtrados.some((i) => i.id === sel.id) ? [sel, ...filtrados] : filtrados;
   return (
     <div className="flex flex-col gap-2">
-      <TextInput value={termo} onChange={(e) => setTermo(e.target.value)} placeholder="🔍 Digite parte do nome para buscar…" />
+      <TextInput value={termo} onChange={(e) => setTermo(e.target.value)} placeholder="🔍 Digite a primeira letra ou o nome…" />
+      {t && (
+        <div className="flex flex-col gap-1">
+          {filtrados.slice(0, 8).map((i) => (
+            <button
+              key={i.id}
+              type="button"
+              onClick={() => { onChange({ target: { value: i.id } }); setTermo(""); }}
+              className="text-left px-3 py-2 rounded-lg text-sm font-bold"
+              style={{ background: C.cardAlt, color: C.ink, border: `1px solid ${C.line}` }}
+            >
+              {i.nome}
+            </button>
+          ))}
+          {filtrados.length > 8 && (
+            <p className="text-xs" style={{ color: C.inkSoft }}>+{filtrados.length - 8} nomes — digite mais letras para reduzir.</p>
+          )}
+          {filtrados.length === 0 && (
+            <p className="text-xs" style={{ color: C.inkSoft }}>Nenhum nome com "{termo}".</p>
+          )}
+        </div>
+      )}
       <Select value={value} onChange={onChange}>
         <option value="">{placeholder}</option>
         {lista.map((i) => (
           <option key={i.id} value={i.id}>{i.nome}</option>
         ))}
       </Select>
-      {t && filtrados.length === 0 && (
-        <p className="text-xs" style={{ color: C.inkSoft }}>Nenhum nome com "{termo}".</p>
-      )}
     </div>
   );
 }
