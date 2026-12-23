@@ -757,6 +757,30 @@ function Select(props) {
   );
 }
 
+// Campo de escolha com busca: digita parte do nome e a lista se filtra.
+function SelectBusca({ itens, value, onChange, placeholder = "Escolha…" }) {
+  const [termo, setTermo] = useState("");
+  const t = termo.trim().toLowerCase();
+  const filtrados = t ? itens.filter((i) => (i.nome || "").toLowerCase().includes(t)) : itens;
+  // o que já estiver selecionado continua aparecendo, mesmo fora da busca
+  const sel = itens.find((i) => i.id === value);
+  const lista = sel && !filtrados.some((i) => i.id === sel.id) ? [sel, ...filtrados] : filtrados;
+  return (
+    <div className="flex flex-col gap-2">
+      <TextInput value={termo} onChange={(e) => setTermo(e.target.value)} placeholder="🔍 Digite parte do nome para buscar…" />
+      <Select value={value} onChange={onChange}>
+        <option value="">{placeholder}</option>
+        {lista.map((i) => (
+          <option key={i.id} value={i.id}>{i.nome}</option>
+        ))}
+      </Select>
+      {t && filtrados.length === 0 && (
+        <p className="text-xs" style={{ color: C.inkSoft }}>Nenhum nome com "{termo}".</p>
+      )}
+    </div>
+  );
+}
+
 function PrimaryButton({ children, onClick, disabled, icon: Icon, tone = "amber" }) {
   const cores = {
     amber: { bg: C.amber500, fg: C.green900, shadow: "rgba(224,165,38,0.35)" },
@@ -7372,13 +7396,7 @@ function FormCompra({ cadastros, transacoes, transacoesTodas, persistCadastros, 
         {view === "registrar" && (
           <>
       <Field label="Produtor">
-        <Select value={produtorId} onChange={(e) => setProdutorId(e.target.value)}>
-          {[...cadastros.produtores].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR")).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nome}
-            </option>
-          ))}
-        </Select>
+        <SelectBusca itens={[...cadastros.produtores].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"))} value={produtorId} onChange={(e) => setProdutorId(e.target.value)} placeholder="Escolha o produtor…" />
         <QuickAddProdutor onAdd={addProdutor} />
       </Field>
       <div className="mb-3 p-2 rounded" style={{ background: C.amberSoft }}>
@@ -8209,13 +8227,7 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
         </Field>
       ) : (
       <Field label="Cliente">
-        <Select value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
-          {[...cadastros.clientes].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR")).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome}
-            </option>
-          ))}
-        </Select>
+        <SelectBusca itens={[...cadastros.clientes].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"))} value={clienteId} onChange={(e) => setClienteId(e.target.value)} placeholder="Escolha o cliente…" />
         <QuickAddCliente onAdd={addCliente} />
       </Field>
       )}
@@ -8719,13 +8731,7 @@ function FormRecebimento({ cadastros, transacoes, persistTransacoes, showToast }
   return (
     <Card>
       <Field label="Cliente">
-        <Select value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
-          {[...cadastros.clientes].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR")).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome}
-            </option>
-          ))}
-        </Select>
+        <SelectBusca itens={[...cadastros.clientes].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"))} value={clienteId} onChange={(e) => setClienteId(e.target.value)} placeholder="Escolha o cliente…" />
       </Field>
       <Field label="Data">
         <TextInput type="date" value={data} onChange={(e) => setData(e.target.value)} max={todayISO()} />
@@ -8825,13 +8831,7 @@ function FormPagamento({ cadastros, transacoes, persistTransacoes, showToast }) 
   return (
     <Card>
       <Field label="Produtor">
-        <Select value={produtorId} onChange={(e) => setProdutorId(e.target.value)}>
-          {[...cadastros.produtores].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR")).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nome}
-            </option>
-          ))}
-        </Select>
+        <SelectBusca itens={[...cadastros.produtores].sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"))} value={produtorId} onChange={(e) => setProdutorId(e.target.value)} placeholder="Escolha o produtor…" />
       </Field>
       <Field label="Data">
         <TextInput type="date" value={data} onChange={(e) => setData(e.target.value)} max={todayISO()} />
