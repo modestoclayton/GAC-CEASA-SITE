@@ -7986,6 +7986,7 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
   const [status, setStatus] = useState("Pendente");
   // Venda à vista: sem cliente cadastrado; o nome fica só na venda (para o vale e a reimpressão).
   const [avista, setAvista] = useState(!!avistaInicial);
+  const [nomeAvista, setNomeAvista] = useState("");
   const [grupoEscolhido, setGrupoEscolhido] = useState(null);
   const nomeAvistaNorm = (nomeAvista || "").trim().toLowerCase();
   const gruposAvista = avista && nomeAvistaNorm
@@ -8001,7 +8002,6 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
       ).map((g) => ({ ...g, total: g.itens.reduce((s, v) => s + Number(v.valorFinal || v.valorTotal || 0), 0) }))
     : [];
   const grupoAtivo = gruposAvista.some((g) => g.id === grupoEscolhido) ? grupoEscolhido : null;
-  const [nomeAvista, setNomeAvista] = useState("");
   // Produtos já adicionados ao lote desta venda (cada um vira uma venda).
   const [itensLote, setItensLote] = useState([]);
   // Uma entrega (caminhão) cobre todas as vendas do mesmo lote.
