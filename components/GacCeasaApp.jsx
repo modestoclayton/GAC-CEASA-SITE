@@ -1344,7 +1344,7 @@ function ReciboView({ tipo, item, cadastros, onFechar, transacoes }) {
   // Vale de compra = específico por Fornecedor + Cliente Destino + Data (um vale = um fornecedor, um dia)
   // Pedido de venda = específico por Cliente + Data
   const itens = isVenda
-    ? (transacoes?.vendas || []).filter(v => item.avista ? v.id === item.id : (!v.avista && v.clienteId === item.clienteId && v.data === item.data && !v.cancelada))
+    ? (transacoes?.vendas || []).filter(v => item.avista ? (item.grupoAvista ? v.grupoAvista === item.grupoAvista : v.id === item.id) : (!v.avista && v.clienteId === item.clienteId && v.data === item.data && !v.cancelada))
     : (transacoes?.compras || []).filter(
         c => c.clienteDestino === item.clienteDestino && c.produtorId === item.produtorId && c.data === item.data && !c.cancelada
       );
@@ -7986,6 +7986,21 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
   const [status, setStatus] = useState("Pendente");
   // Venda à vista: sem cliente cadastrado; o nome fica só na venda (para o vale e a reimpressão).
   const [avista, setAvista] = useState(!!avistaInicial);
+  const [grupoEscolhido, setGrupoEscolhido] = useState(null);
+  const nomeAvistaNorm = (nomeAvista || "").trim().toLowerCase();
+  const gruposAvista = avista && nomeAvistaNorm
+    ? Object.values(
+        (transacoes?.vendas || [])
+          .filter((v) => v.avista && !v.cancelada && v.data === todayISO() && (v.nomeAvulso || "").trim().toLowerCase() === nomeAvistaNorm)
+          .reduce((m, v) => {
+            const k = v.grupoAvista || v.id;
+            if (!m[k]) m[k] = { id: k, itens: [] };
+            m[k].itens.push(v);
+            return m;
+          }, {})
+      ).map((g) => ({ ...g, total: g.itens.reduce((s, v) => s + Number(v.valorFinal || v.valorTotal || 0), 0) }))
+    : [];
+  const grupoAtivo = gruposAvista.some((g) => g.id === grupoEscolhido) ? grupoEscolhido : null;
   const [nomeAvista, setNomeAvista] = useState("");
   // Produtos já adicionados ao lote desta venda (cada um vira uma venda).
   const [itensLote, setItensLote] = useState([]);
@@ -8088,6 +8103,7 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
     const statusFinal = avista ? "Pago" : status;
     const clienteFinal = avista ? null : clienteId;
     const nomeFinal = avista ? nomeAvista.trim() : null;
+    const grupoNovo = avista ? (grupoAtivo || "av-" + uid()) : null;
     const novas = lista.map((l) => {
       const v = valoresDaLinhaVenda(l);
       return {
@@ -8096,6 +8112,7 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
         clienteId: clienteFinal,
         avista: !!avista,
         nomeAvulso: nomeFinal,
+        grupoAvista: grupoNovo,
         produto: l.produto,
         quantidade: l.quantidade,
         quantidadeCaixas: l.quantidadeCaixas,
@@ -8143,7 +8160,7 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
       return;
     }
     setItensLote([]);
-    if (avista) setNomeAvista("");
+    if (avista) { setNomeAvista(""); setGrupoEscolhido(null); }
     setQuantidade("");
     setQuantidadeCaixas("");
     setPrecoUnit("");
@@ -8373,6 +8390,30 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
       </>
 )}
 
+      {avista && gruposAvista.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="text-xs font-bold" style={{ color: C.inkSoft }}>Já existe vale de hoje com esse nome. Onde lançar?</p>
+          {gruposAvista.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => setGrupoEscolhido(g.id)}
+              className="text-left px-3 py-2 rounded-lg text-sm font-bold"
+              style={{ background: grupoAtivo === g.id ? C.amber500 : C.cardAlt, color: grupoAtivo === g.id ? "#1C1B18" : C.ink, border: `1px solid ${C.line}` }}
+            >
+              Adicionar ao vale · {g.itens.length} venda(s) · R$ {g.total.toFixed(2)}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setGrupoEscolhido(null)}
+            className="text-left px-3 py-2 rounded-lg text-sm font-bold"
+            style={{ background: grupoAtivo === null ? C.amber500 : C.cardAlt, color: grupoAtivo === null ? "#1C1B18" : C.ink, border: `1px solid ${C.line}` }}
+          >
+            Novo vale separado
+          </button>
+        </div>
+      )}
       {avista && !nomeAvista.trim() && (
         <p className="text-xs font-bold text-center" style={{ color: C.amber500 }}>
           Digite o nome para o vale para liberar o botão de registrar.
@@ -8420,7 +8461,7 @@ function FormVenda({ avistaInicial = false, cadastros, transacoes, transacoesTod
         const ativasDia = doDia.filter((v) => !v.cancelada);
         const canceladasDia = doDia.filter((v) => v.cancelada);
         // Chave do cartão: cliente no dia; venda à vista é um cartão por venda.
-        const chaveDia = (v) => (v.avista ? "av:" + v.id : v.clienteId);
+        const chaveDia = (v) => (v.avista ? "av:" + (v.grupoAvista || v.id) : v.clienteId);
         const clientesDia = [...new Set(ativasDia.map(chaveDia))];
 
         const renderItem = (v) => {
